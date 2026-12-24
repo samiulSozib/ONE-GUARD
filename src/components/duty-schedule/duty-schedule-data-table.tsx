@@ -96,6 +96,9 @@ const statusColors: Record<string, string> = {
   active: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-700",
   inactive: "bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-200 border-rose-200 dark:border-rose-700",
   draft: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-700",
+  paused: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-700",
+  completed: "bg-slate-100 text-slate-800 dark:bg-slate-900 dark:text-slate-200 border-slate-200 dark:border-slate-700",
+  cancelled: "bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-200 border-rose-200 dark:border-rose-700",
 };
 
 // Schedule type colors
@@ -320,12 +323,14 @@ export function DutyScheduleDataTable({ onAddClick }: DutyScheduleDataTableProps
     dispatch(fetchSites({ page: 1, per_page: 100, is_active: true }));
   }, [dispatch]);
 
+  const buildScheduleFetchParams = () => ({
+    ...filters,
+    search: searchTerm || undefined,
+    hide_completed: filters.status ? undefined : true,
+  });
+
   useEffect(() => {
-    const fetchParams = {
-      ...filters,
-      search: searchTerm || undefined,
-    };
-    dispatch(fetchDutySchedules(fetchParams));
+    dispatch(fetchDutySchedules(buildScheduleFetchParams()));
   }, [dispatch, filters, searchTerm]);
 
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -423,8 +428,7 @@ export function DutyScheduleDataTable({ onAddClick }: DutyScheduleDataTableProps
         setDeleteDialogOpen(false);
         setItemToDelete(null);
 
-        const fetchParams = { ...filters, search: searchTerm || undefined };
-        dispatch(fetchDutySchedules(fetchParams));
+        dispatch(fetchDutySchedules(buildScheduleFetchParams()));
       } catch (error: any) {
         SweetAlertService.error(
           'Delete Failed',
@@ -447,8 +451,7 @@ export function DutyScheduleDataTable({ onAddClick }: DutyScheduleDataTableProps
         `Schedule has been ${newStatus ? 'activated' : 'deactivated'}.`
       );
 
-      const fetchParams = { ...filters, search: searchTerm || undefined };
-      dispatch(fetchDutySchedules(fetchParams));
+      dispatch(fetchDutySchedules(buildScheduleFetchParams()));
     } catch (error) {
       SweetAlertService.error(
         'Update Failed',
@@ -669,10 +672,12 @@ export function DutyScheduleDataTable({ onAddClick }: DutyScheduleDataTableProps
                 <SelectContent>
                   <SelectGroup>
                     <SelectLabel>Status</SelectLabel>
-                    <SelectItem value="all">All Status</SelectItem>
+                    <SelectItem value="all">Open</SelectItem>
                     <SelectItem value="active">Active</SelectItem>
                     <SelectItem value="inactive">Inactive</SelectItem>
                     <SelectItem value="draft">Draft</SelectItem>
+                    <SelectItem value="completed">Completed</SelectItem>
+                    <SelectItem value="cancelled">Cancelled</SelectItem>
                   </SelectGroup>
                 </SelectContent>
               </Select>
@@ -1074,8 +1079,7 @@ export function DutyScheduleDataTable({ onAddClick }: DutyScheduleDataTableProps
           isOpen={editDialogOpen}
           onOpenChange={setEditDialogOpen}
           onSuccess={() => {
-            const fetchParams = { ...filters, search: searchTerm || undefined };
-            dispatch(fetchDutySchedules(fetchParams));
+            dispatch(fetchDutySchedules(buildScheduleFetchParams()));
           }}
         />
       )}

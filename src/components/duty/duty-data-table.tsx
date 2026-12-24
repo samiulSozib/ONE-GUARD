@@ -530,6 +530,8 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
 
     if (statusFilter !== "all") {
       fetchParams.status = statusFilter;
+    } else {
+      fetchParams.hide_completed = true;
     }
 
     if (coverageFilter !== "all") {
@@ -746,6 +748,7 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
     };
     if (siteFilter !== "all") fetchParams.site_id = parseInt(siteFilter);
     if (statusFilter !== "all") fetchParams.status = statusFilter;
+    else fetchParams.hide_completed = true;
     if (coverageFilter !== "all") fetchParams.coverage_status = coverageFilter;
     if (sourceTypeFilter !== "all") fetchParams.source_type = sourceTypeFilter as DutyParams['source_type'];
     if (serviceModeFilter !== "all") fetchParams.service_mode = serviceModeFilter as 'continuous_shift' | 'patrol_visits';
@@ -1025,7 +1028,7 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
                 <SelectContent>
                   <SelectGroup>
                     <SelectLabel>Status</SelectLabel>
-                    <SelectItem value="all">All Status</SelectItem>
+                    <SelectItem value="all">Open</SelectItem>
                     <SelectItem value="approved">Approved</SelectItem>
                     <SelectItem value="completed">Completed</SelectItem>
                     <SelectItem value="pending">Pending (legacy)</SelectItem>

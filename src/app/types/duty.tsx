@@ -101,6 +101,7 @@ export interface DutyParams {
   service_mode?: 'continuous_shift' | 'patrol_visits';
   duty_type?: 'day' | 'night' | string;
   status?: 'pending' | 'approved' | 'completed' | string;
+  hide_completed?: boolean | number;
   assignment_status?: string;
   /** Live roster: unassigned | on_duty | late | upcoming | past */
   live_status?: string;

@@ -44,6 +44,7 @@ export interface GuardAssignmentParams {
   guard_id?: number;
   duty_id?: number;
   status?: GuardAssignmentStatus | string;
+  hide_completed?: boolean | number;
   include_guard?: boolean;
   include_duty?: boolean;
   sort_by?: string;

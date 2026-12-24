@@ -441,8 +441,7 @@ export function GuardAssignmentDataTable({ onAddClick, onViewClick }: GuardAssig
     }
   };
 
-  // Fetch assignments on mount and filter changes
-  useEffect(() => {
+  const buildAssignmentFetchParams = (): GuardAssignmentParams => {
     const fetchParams: GuardAssignmentParams = {
       page: filters.page || 1,
       per_page: filters.per_page || 10,
@@ -453,6 +452,8 @@ export function GuardAssignmentDataTable({ onAddClick, onViewClick }: GuardAssig
 
     if (statusFilter !== "all") {
       fetchParams.status = statusFilter;
+    } else {
+      fetchParams.hide_completed = true;
     }
 
     if (dateFilter) {
@@ -461,7 +462,12 @@ export function GuardAssignmentDataTable({ onAddClick, onViewClick }: GuardAssig
       fetchParams.end_date = formattedDate;
     }
 
-    dispatch(fetchAssignments(fetchParams));
+    return fetchParams;
+  };
+
+  // Fetch assignments on mount and filter changes
+  useEffect(() => {
+    dispatch(fetchAssignments(buildAssignmentFetchParams()));
   }, [dispatch, filters.page, searchTerm, statusFilter, dateFilter]);
 
   const handleTitleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -535,14 +541,7 @@ export function GuardAssignmentDataTable({ onAddClick, onViewClick }: GuardAssig
         setDeleteDialogOpen(false);
         setAssignmentToDelete(null);
 
-        const fetchParams: GuardAssignmentParams = {
-          page: filters.page || 1,
-          per_page: filters.per_page || 10,
-          search: searchTerm || undefined,
-          include_guard: true,
-          include_duty: true,
-        };
-        dispatch(fetchAssignments(fetchParams));
+        dispatch(fetchAssignments(buildAssignmentFetchParams()));
       } catch (error) {
         await SweetAlertService.error(
           'Delete Failed',
@@ -685,14 +684,7 @@ export function GuardAssignmentDataTable({ onAddClick, onViewClick }: GuardAssig
 
         setSelectedAssignments([]);
 
-        const fetchParams: GuardAssignmentParams = {
-          page: filters.page || 1,
-          per_page: filters.per_page || 10,
-          search: searchTerm || undefined,
-          include_guard: true,
-          include_duty: true,
-        };
-        dispatch(fetchAssignments(fetchParams));
+        dispatch(fetchAssignments(buildAssignmentFetchParams()));
       } catch (error) {
         SweetAlertService.close();
         await SweetAlertService.error(
@@ -802,7 +794,7 @@ export function GuardAssignmentDataTable({ onAddClick, onViewClick }: GuardAssig
   };
 
   const statusOptions = [
-    { value: "all", label: "All Status" },
+    { value: "all", label: "Open" },
     { value: "active", label: "Rostered" },
     { value: "completed", label: "Completed" },
     { value: "cancelled", label: "Cancelled" },
@@ -1461,14 +1453,7 @@ export function GuardAssignmentDataTable({ onAddClick, onViewClick }: GuardAssig
           onOpenChange={setReplaceDialogOpen}
           assignment={assignmentToReplace}
           onSuccess={() => {
-            const fetchParams: GuardAssignmentParams = {
-              page: filters.page || 1,
-              per_page: filters.per_page || 10,
-              search: searchTerm || undefined,
-              include_guard: true,
-              include_duty: true,
-            };
-            dispatch(fetchAssignments(fetchParams));
+            dispatch(fetchAssignments(buildAssignmentFetchParams()));
             setAssignmentToReplace(null);
           }}
         />
@@ -1482,14 +1467,7 @@ export function GuardAssignmentDataTable({ onAddClick, onViewClick }: GuardAssig
           isOpen={editDialogOpen}
           onOpenChange={setEditDialogOpen}
           onSuccess={() => {
-            const fetchParams: GuardAssignmentParams = {
-              page: filters.page || 1,
-              per_page: filters.per_page || 10,
-              search: searchTerm || undefined,
-              include_guard: true,
-              include_duty: true,
-            };
-            dispatch(fetchAssignments(fetchParams));
+            dispatch(fetchAssignments(buildAssignmentFetchParams()));
           }}
         />
       )}

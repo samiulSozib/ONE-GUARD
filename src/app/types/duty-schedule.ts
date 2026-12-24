@@ -120,6 +120,7 @@ export interface DutyScheduleParams {
   service_mode?: 'continuous_shift' | 'patrol_visits';
   recurrence_frequency?: 'daily' | 'weekly' | 'monthly' | 'custom';
   status?: string;
+  hide_completed?: boolean | number;
   is_active?: boolean;
   is_open_ended?: boolean;
   start_date_from?: string;
