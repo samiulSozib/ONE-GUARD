@@ -528,7 +528,7 @@ export function ComplaintCreateForm({
                                         placeholder="Select client"
                                         searchPlaceholder="Search clients by name or company..."
                                         disabled={isLoading}
-                                        enabled={Boolean(isOpen)}
+                                        enabled={isOpen !== false}
                                     />
                                 }
                             />
@@ -560,7 +560,7 @@ export function ComplaintCreateForm({
                                         placeholder="Select site"
                                         searchPlaceholder="Search sites by name or code..."
                                         disabled={isLoading}
-                                        enabled={Boolean(isOpen)}
+                                        enabled={isOpen !== false}
                                     />
                                 }
                             />

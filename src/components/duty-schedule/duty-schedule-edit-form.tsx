@@ -734,7 +734,7 @@ export function DutyScheduleEditForm({
                       }}
                       placeholder="Select site"
                       disabled={isLoading || isFetching}
-                      enabled={Boolean(isOpen)}
+                      enabled={isOpen !== false}
                       searchPlaceholder="Search sites..."
                     />
                   }
@@ -755,7 +755,7 @@ export function DutyScheduleEditForm({
                       extraParams={formValues.site_id ? { site_id: formValues.site_id, is_active: true } : undefined}
                       placeholder={formValues.site_id ? "Select location" : "Select site first"}
                       disabled={isLoading || isFetching || !formValues.site_id}
-                      enabled={Boolean(isOpen && formValues.site_id)}
+                      enabled={isOpen !== false && Boolean(formValues.site_id)}
                       searchPlaceholder="Search locations..."
                     />
                   }
@@ -778,7 +778,7 @@ export function DutyScheduleEditForm({
                       extraParams={formValues.site_id ? { site_id: formValues.site_id, is_active: true } : undefined}
                       placeholder="Select contract service"
                       disabled={isLoading || isFetching}
-                      enabled={Boolean(isOpen)}
+                      enabled={isOpen !== false}
                       searchPlaceholder="Search contract services..."
                     />
                   }
@@ -1053,7 +1053,7 @@ export function DutyScheduleEditForm({
                       }}
                       placeholder="Select duty time type"
                       disabled={isLoading || isFetching}
-                      enabled={Boolean(isOpen)}
+                      enabled={isOpen !== false}
                       searchPlaceholder="Search duty time types..."
                     />
                   }

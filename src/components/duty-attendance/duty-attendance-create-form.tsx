@@ -448,7 +448,7 @@ export function DutyAttendanceCreateForm({
                         placeholder="Select duty"
                         searchPlaceholder="Search duties..."
                         disabled={isLoading || !!preSelectedDuty}
-                        enabled={Boolean(isOpen)}
+                        enabled={isOpen !== false}
                     />
                 </div>
                 <Button
@@ -504,7 +504,7 @@ export function DutyAttendanceCreateForm({
                                         placeholder="Select officer"
                                         searchPlaceholder="Search officers..."
                                         disabled={isLoading || !!preSelectedGuard}
-                                        enabled={Boolean(isOpen)}
+                                        enabled={isOpen !== false}
                                     />
                                     {errors.guard_id && (
                                         <p className="text-sm text-red-500 mt-1">{errors.guard_id.message}</p>

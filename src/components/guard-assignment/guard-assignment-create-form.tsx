@@ -417,7 +417,7 @@ export function GuardAssignmentCreateForm({
                       placeholder="Select guard"
                       searchPlaceholder="Search guards by name or code..."
                       disabled={isLoading}
-                      enabled={Boolean(isOpen)}
+                      enabled={isOpen !== false}
                     />
                     {singleErrors.guard_id && (
                       <p className="text-sm text-red-500 mt-1">{singleErrors.guard_id.message}</p>
@@ -449,7 +449,7 @@ export function GuardAssignmentCreateForm({
                               : "No duties available for this guard"
                           }
                           disabled={isLoading || !singleFormValues.guard_id}
-                          enabled={Boolean(isOpen && singleFormValues.guard_id)}
+                          enabled={isOpen !== false && Boolean(singleFormValues.guard_id)}
                         />
                       </div>
                       <Button
@@ -562,7 +562,7 @@ export function GuardAssignmentCreateForm({
                         placeholder="Select duty schedule"
                         searchPlaceholder="Search schedules by title..."
                         disabled={isLoading}
-                        enabled={Boolean(isOpen && activeTab === "bulk")}
+                        enabled={isOpen !== false && activeTab === "bulk"}
                       />
                       {bulkErrors.duty_schedule_id && (
                         <p className="text-sm text-red-500 mt-1">{bulkErrors.duty_schedule_id.message}</p>
@@ -587,7 +587,7 @@ export function GuardAssignmentCreateForm({
                         placeholder="Search and select guards..."
                         searchPlaceholder="Search guards by name or code..."
                         disabled={isLoading}
-                        enabled={Boolean(isOpen && activeTab === "bulk")}
+                        enabled={isOpen !== false && activeTab === "bulk"}
                       />
                       {bulkErrors.guard_ids && (
                         <p className="text-sm text-red-500 mt-1">{bulkErrors.guard_ids.message}</p>

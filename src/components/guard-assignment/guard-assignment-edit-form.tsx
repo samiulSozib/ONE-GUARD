@@ -189,7 +189,7 @@ export function GuardAssignmentEditForm({
                     placeholder="Select guard"
                     searchPlaceholder="Search guards by name or code..."
                     disabled={isLoading || isFetching}
-                    enabled={Boolean(isOpen)}
+                    enabled={isOpen !== false}
                   />
                   {errors.guard_id && (
                     <p className="text-sm text-red-500 mt-1">{errors.guard_id.message}</p>
@@ -214,7 +214,7 @@ export function GuardAssignmentEditForm({
                     placeholder={formValues.guard_id ? "Select duty" : "Select guard first"}
                     searchPlaceholder="Search duties..."
                     disabled={isLoading || isFetching || !formValues.guard_id}
-                    enabled={Boolean(isOpen && formValues.guard_id)}
+                    enabled={isOpen !== false && Boolean(formValues.guard_id)}
                   />
                   {errors.duty_id && (
                     <p className="text-sm text-red-500 mt-1">{errors.duty_id.message}</p>

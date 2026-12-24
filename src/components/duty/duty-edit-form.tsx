@@ -523,7 +523,7 @@ export function DutyEditForm({
                                         placeholder="Select site"
                                         searchPlaceholder="Search sites..."
                                         disabled={isLoading || isFetching}
-                                        enabled={Boolean(isOpen)}
+                                        enabled={isOpen !== false}
                                     />
                                     {errors.site_id && (
                                         <p className="text-sm text-red-500 mt-1">{errors.site_id.message}</p>
@@ -544,7 +544,7 @@ export function DutyEditForm({
                                         selectedLabel={duty.site_location?.title}
                                         placeholder={formValues.site_id ? "Select location" : "Select site first"}
                                         disabled={isLoading || isFetching || !formValues.site_id}
-                                        enabled={Boolean(isOpen && formValues.site_id)}
+                                        enabled={isOpen !== false && Boolean(formValues.site_id)}
                                         searchPlaceholder="Search locations..."
                                     />
                                     {errors.site_location_id && (
@@ -565,7 +565,7 @@ export function DutyEditForm({
                                         placeholder="Select time type"
                                         searchPlaceholder="Search time types..."
                                         disabled={isLoading || isFetching}
-                                        enabled={Boolean(isOpen)}
+                                        enabled={isOpen !== false}
                                     />
                                     {errors.duty_time_type_id && (
                                         <p className="text-sm text-red-500 mt-1">{errors.duty_time_type_id.message}</p>

@@ -539,7 +539,7 @@ export function DutyCreateForm({
                         placeholder="Select site"
                         searchPlaceholder="Search sites..."
                         disabled={isLoading}
-                        enabled={Boolean(isOpen)}
+                        enabled={isOpen !== false}
                     />
                 </div>
                 <Button
@@ -577,7 +577,7 @@ export function DutyCreateForm({
                         placeholder="Select time type"
                         searchPlaceholder="Search time types..."
                         disabled={isLoading}
-                        enabled={Boolean(isOpen)}
+                        enabled={isOpen !== false}
                     />
                 </div>
                 <Button
@@ -647,7 +647,7 @@ export function DutyCreateForm({
                                         extraParams={formValues.site_id ? { site_id: formValues.site_id, is_active: true } : undefined}
                                         placeholder={formValues.site_id ? "Select location" : "Select site first"}
                                         disabled={isLoading || !formValues.site_id}
-                                        enabled={Boolean(isOpen && formValues.site_id)}
+                                        enabled={isOpen !== false && Boolean(formValues.site_id)}
                                         emptyMessage={
                                             !formValues.site_id
                                                 ? "Select a site first"

@@ -488,7 +488,7 @@ export function IncidentCreateForm({
                                     placeholder="Select site"
                                     searchPlaceholder="Search sites..."
                                     disabled={isLoading}
-                                    enabled={Boolean(isOpen)}
+                                    enabled={isOpen !== false}
                                 />
                             }
                         />
@@ -514,7 +514,7 @@ export function IncidentCreateForm({
                                     extraParams={selectedSiteId ? { site_id: selectedSiteId, is_active: true } : undefined}
                                     placeholder="Select location"
                                     disabled={isLoading || !selectedSiteId}
-                                    enabled={Boolean(isOpen && selectedSiteId)}
+                                    enabled={isOpen !== false && Boolean(selectedSiteId)}
                                     searchPlaceholder="Search locations..."
                                 />
                             }
@@ -536,7 +536,7 @@ export function IncidentCreateForm({
                                     placeholder="Select client"
                                     searchPlaceholder="Search clients..."
                                     disabled={isLoading}
-                                    enabled={Boolean(isOpen)}
+                                    enabled={isOpen !== false}
                                 />
                             }
                         />
@@ -562,7 +562,7 @@ export function IncidentCreateForm({
                                     placeholder="Select guard"
                                     searchPlaceholder="Search guards..."
                                     disabled={isLoading}
-                                    enabled={Boolean(isOpen)}
+                                    enabled={isOpen !== false}
                                 />
                             }
                         />

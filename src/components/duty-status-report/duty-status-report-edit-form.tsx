@@ -529,7 +529,7 @@ export function DutyStatusReportEditForm({
                         placeholder="Select duty"
                         searchPlaceholder="Search duties..."
                         disabled={isLoading || isFetching}
-                        enabled={Boolean(isOpen)}
+                        enabled={isOpen !== false}
                     />
                 </div>
                 <Button
@@ -594,7 +594,7 @@ export function DutyStatusReportEditForm({
                                             placeholder="Select officer"
                                             searchPlaceholder="Search officers..."
                                             disabled={isLoading || isFetching}
-                                            enabled={Boolean(isOpen)}
+                                            enabled={isOpen !== false}
                                         />
                                     </div>
 
