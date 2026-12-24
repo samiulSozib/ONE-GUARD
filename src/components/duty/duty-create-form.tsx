@@ -38,7 +38,7 @@ import { CustomTimePicker } from "../ui/custom-time-picker"
 import { FloatingLabelInput } from "../ui/floating-input"
 import { FloatingLabelTextarea } from "../ui/floating-textarea"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
-import { SearchableDropdownWithIcon } from "../ui/searchable-dropdown-with-icon"
+import { AsyncEntitySelect } from "../ui/async-entity-select"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select"
 
 interface DutyCreateFormProps {
@@ -526,55 +526,20 @@ export function DutyCreateForm({
             </Label>
             <div className="flex gap-2">
                 <div className="flex-1 min-w-0">
-                    <SearchableDropdownWithIcon
+                    <AsyncEntitySelect
+                        entity="site"
                         value={formValues.site_id || ""}
-                        onValueChange={(value) => {
-                            const siteId = Number(value)
+                        onChange={(value, item) => {
+                            const siteId = Number(value) || 0
                             setValue("site_id", siteId, { shouldValidate: true })
                             setValue("site_location_id", 0)
-
-                            const selectedSite = sites.find((site: Site) => site.id === siteId)
-                            if (selectedSite) {
-                                setSelectedSiteTimezone(selectedSite.timezone || undefined)
-                            } else {
-                                setSelectedSiteTimezone(undefined)
-                            }
-
-                            if (siteId) {
-                                dispatch(fetchSiteLocations({
-                                    page: 1,
-                                    per_page: 10,
-                                    is_active: true,
-                                    site_id: siteId
-                                }))
-                            }
-                        }}
-                        options={sites.map((site: Site) => ({
-                            value: site.id,
-                            label: site.site_name || `Site ${site.id}`,
-                            ...site
-                        }))}
-                        onSearch={(search) => {
-                            setSiteSearch(search)
-                            dispatch(fetchSites({
-                                page: 1,
-                                per_page: 10,
-                                is_active: true,
-                                search: search
-                            }))
+                            const timezone = item && typeof item.timezone === "string" ? item.timezone : undefined
+                            setSelectedSiteTimezone(timezone)
                         }}
                         placeholder="Select site"
-                        disabled={isLoading || sitesLoading}
-                        isLoading={sitesLoading}
-                        emptyMessage={siteSearch ? "No sites found" : "No sites available"}
                         searchPlaceholder="Search sites..."
-                        icon={Building}
-                        iconPosition="left"
-                        displayValue={(value, options) => {
-                            if (!value) return "Select site"
-                            const option = options.find(opt => opt.value === value)
-                            return option?.label || "Select site"
-                        }}
+                        disabled={isLoading}
+                        enabled={Boolean(isOpen)}
                     />
                 </div>
                 <Button
@@ -603,37 +568,16 @@ export function DutyCreateForm({
             </Label>
             <div className="flex gap-2">
                 <div className="flex-1 min-w-0">
-                    <SearchableDropdownWithIcon
+                    <AsyncEntitySelect
+                        entity="duty_time_type"
                         value={formValues.duty_time_type_id || ""}
-                        onValueChange={(value) => {
-                            setValue("duty_time_type_id", Number(value), { shouldValidate: true })
-                        }}
-                        options={dutyTimeTypes.map((type: DutyTimeType) => ({
-                            value: type.id,
-                            label: `${type.title} (${type.start_time} - ${type.end_time})`,
-                            ...type
-                        }))}
-                        onSearch={(search) => {
-                            setTimeTypeSearch(search)
-                            dispatch(fetchDutyTimeTypes({
-                                page: 1,
-                                per_page: 10,
-                                is_active: true,
-                                search: search
-                            }))
+                        onChange={(value) => {
+                            setValue("duty_time_type_id", Number(value) || 0, { shouldValidate: true })
                         }}
                         placeholder="Select time type"
-                        disabled={isLoading || timeTypesLoading}
-                        isLoading={timeTypesLoading}
-                        emptyMessage={timeTypeSearch ? "No time types found" : "No time types available"}
                         searchPlaceholder="Search time types..."
-                        icon={ClockIcon}
-                        iconPosition="left"
-                        displayValue={(value, options) => {
-                            if (!value) return "Select time type"
-                            const option = options.find(opt => opt.value === value)
-                            return option?.label || "Select time type"
-                        }}
+                        disabled={isLoading}
+                        enabled={Boolean(isOpen)}
                     />
                 </div>
                 <Button
@@ -694,46 +638,22 @@ export function DutyCreateForm({
                                     <Label htmlFor="location" className="text-sm font-medium text-gray-700 dark:text-gray-300">
                                         Location *
                                     </Label>
-                                    <SearchableDropdownWithIcon
+                                    <AsyncEntitySelect
+                                        entity="site_location"
                                         value={formValues.site_location_id || ""}
-                                        onValueChange={(value) => {
-                                            setValue("site_location_id", Number(value), { shouldValidate: true })
+                                        onChange={(value) => {
+                                            setValue("site_location_id", Number(value) || 0, { shouldValidate: true })
                                         }}
-                                        options={siteLocations.map((location: SiteLocation) => ({
-                                            value: location.id,
-                                            label: location.title,
-                                            ...location
-                                        }))}
-                                        onSearch={(search) => {
-                                            if (formValues.site_id) {
-                                                setLocationSearch(search)
-                                                dispatch(fetchSiteLocations({
-                                                    page: 1,
-                                                    per_page: 10,
-                                                    is_active: true,
-                                                    search: search,
-                                                    site_id: formValues.site_id
-                                                }))
-                                            }
-                                        }}
+                                        extraParams={formValues.site_id ? { site_id: formValues.site_id, is_active: true } : undefined}
                                         placeholder={formValues.site_id ? "Select location" : "Select site first"}
-                                        disabled={isLoading || locationsLoading || !formValues.site_id}
-                                        isLoading={locationsLoading}
+                                        disabled={isLoading || !formValues.site_id}
+                                        enabled={Boolean(isOpen && formValues.site_id)}
                                         emptyMessage={
                                             !formValues.site_id
                                                 ? "Select a site first"
-                                                : locationSearch
-                                                    ? "No locations found"
-                                                    : "No locations available"
+                                                : "No locations available"
                                         }
                                         searchPlaceholder="Search locations..."
-                                        icon={MapPin}
-                                        iconPosition="left"
-                                        displayValue={(value, options) => {
-                                            if (!value) return formValues.site_id ? "Select location" : "Select site first"
-                                            const option = options.find(opt => opt.value === value)
-                                            return option?.label || "Select location"
-                                        }}
                                     />
                                     {errors.site_location_id && (
                                         <p className="text-sm text-red-500 mt-1">{errors.site_location_id.message}</p>

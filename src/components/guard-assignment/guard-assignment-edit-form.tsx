@@ -12,20 +12,14 @@ import { Button } from "@/components/ui/button";
 import { ReactNode, useState, useEffect } from 'react';
 import Image from "next/image";
 import { useAppDispatch } from "@/hooks/useAppDispatch";
-import { fetchGuards } from "@/store/slices/guardSlice";
-import { fetchDuties } from "@/store/slices/dutySlice";
 import { updateAssignment, fetchAssignment } from "@/store/slices/guardAssignmentSlice";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import SweetAlertService from "@/lib/sweetAlert";
 import { DialogActionFooter } from "../shared/dialog-action-footer";
-import { useAppSelector } from "@/hooks/useAppSelector";
-import { Guard } from "@/app/types/guard";
-import { Duty, DutyParams } from "@/app/types/duty";
 import { GuardAssignment } from "@/app/types/guardAssignment";
-import { SearchableDropdownWithIcon } from "../ui/searchable-dropdown-with-icon";
-import { User, Briefcase } from "lucide-react";
+import { AsyncEntitySelect } from "../ui/async-entity-select";
 
 interface GuardAssignmentEditFormProps {
   trigger: ReactNode;
@@ -56,12 +50,6 @@ export function GuardAssignmentEditForm({
   const [isLoading, setIsLoading] = useState(false);
   const [isFetching, setIsFetching] = useState(false);
 
-  const { guards, isLoading: guardsLoading } = useAppSelector((state) => state.guard);
-  const { duties, isLoading: dutiesLoading } = useAppSelector((state) => state.duty);
-
-  const [guardSearch, setGuardSearch] = useState("");
-  const [dutySearch, setDutySearch] = useState("");
-
   const {
     handleSubmit,
     formState: { errors },
@@ -85,57 +73,6 @@ export function GuardAssignmentEditForm({
     }
   }, [isOpen, assignment?.id]);
 
-  useEffect(() => {
-    if (isOpen) {
-      dispatch(fetchGuards({ page: 1, per_page: 100, is_active: true }));
-      dispatch(fetchDuties({ page: 1, per_page: 100, is_active: true }));
-    }
-  }, [isOpen, dispatch]);
-
-  useEffect(() => {
-    if (formValues.guard_id && formValues.guard_id > 0) {
-      const params: DutyParams = {
-        page: 1,
-        per_page: 100,
-        guard_id: formValues.guard_id,
-        is_active: true,
-      };
-      dispatch(fetchDuties(params));
-    }
-  }, [formValues.guard_id, dispatch]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (guardSearch.trim() || guardSearch === "") {
-        dispatch(fetchGuards({
-          page: 1,
-          per_page: 10,
-          search: guardSearch.trim(),
-          is_active: true,
-        }));
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [guardSearch, dispatch]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (dutySearch.trim() || dutySearch === "") {
-        const params: DutyParams = {
-          page: 1,
-          per_page: 10,
-          search: dutySearch.trim(),
-          is_active: true,
-        };
-        if (formValues.guard_id && formValues.guard_id > 0) {
-          params.guard_id = formValues.guard_id;
-        }
-        dispatch(fetchDuties(params));
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [dutySearch, formValues.guard_id, dispatch]);
-
   const loadAssignment = async () => {
     if (!assignment?.id) return;
 
@@ -152,15 +89,6 @@ export function GuardAssignmentEditForm({
           guard_id: data.guard_id || 0,
           duty_id: data.duty_id || 0,
         });
-
-        if (data.guard_id) {
-          dispatch(fetchDuties({
-            page: 1,
-            per_page: 100,
-            guard_id: data.guard_id,
-            is_active: true,
-          }));
-        }
       }
     } catch (error) {
       console.error("Failed to load assignment:", error);
@@ -168,18 +96,6 @@ export function GuardAssignmentEditForm({
     } finally {
       setIsFetching(false);
     }
-  };
-
-  const formatGuardDisplay = (guard: Partial<Guard>) => {
-    if (!guard) return "";
-    return `${guard.full_name || 'Unknown'} (${guard.guard_code || 'No Code'})`;
-  };
-
-  const formatDutyDisplay = (duty: Partial<Duty>) => {
-    if (!duty) return "";
-    const siteName = duty.site?.site_name || 'No Site';
-    const date = duty.duty_date ? new Date(duty.duty_date).toLocaleDateString() : '';
-    return `${duty.title || 'Untitled Duty'} - ${siteName}${date ? ` (${date})` : ''}`;
   };
 
   const onSubmit = async (data: GuardAssignmentFormData) => {
@@ -229,8 +145,6 @@ export function GuardAssignmentEditForm({
     onOpenChange?.(open);
     if (!open) {
       reset();
-      setGuardSearch("");
-      setDutySearch("");
     }
   };
 
@@ -265,39 +179,17 @@ export function GuardAssignmentEditForm({
                   <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                     Guard <span className="text-red-500">*</span>
                   </Label>
-                  <SearchableDropdownWithIcon
-                    value={formValues.guard_id || 0}
-                    onValueChange={(value) => {
-                      setValue("guard_id", Number(value), { shouldValidate: true });
+                  <AsyncEntitySelect
+                    entity="guard"
+                    value={formValues.guard_id || ""}
+                    onChange={(value) => {
+                      setValue("guard_id", Number(value) || 0, { shouldValidate: true });
                       setValue("duty_id", 0);
-                      setDutySearch("");
-                    }}
-                    options={guards.map((guard: Guard) => ({
-                      value: guard.id,
-                      label: formatGuardDisplay(guard),
-                      ...guard
-                    }))}
-                    onSearch={(search) => {
-                      setGuardSearch(search);
-                      dispatch(fetchGuards({
-                        page: 1,
-                        per_page: 10,
-                        search: search,
-                        is_active: true,
-                      }));
                     }}
                     placeholder="Select guard"
-                    disabled={isLoading || isFetching || guardsLoading}
-                    isLoading={guardsLoading}
-                    emptyMessage={guardSearch ? "No guards found" : "No guards available"}
                     searchPlaceholder="Search guards by name or code..."
-                    icon={User}
-                    iconPosition="left"
-                    displayValue={(value, options) => {
-                      if (!value || value === 0) return "Select guard";
-                      const option = options.find(opt => opt.value === value);
-                      return option?.label || "Select guard";
-                    }}
+                    disabled={isLoading || isFetching}
+                    enabled={Boolean(isOpen)}
                   />
                   {errors.guard_id && (
                     <p className="text-sm text-red-500 mt-1">{errors.guard_id.message}</p>
@@ -309,51 +201,20 @@ export function GuardAssignmentEditForm({
                   <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                     Duty <span className="text-red-500">*</span>
                   </Label>
-                  <SearchableDropdownWithIcon
-                    value={formValues.duty_id || 0}
-                    onValueChange={(value) => {
-                      setValue("duty_id", Number(value), { shouldValidate: true });
+                  <AsyncEntitySelect
+                    entity="duty"
+                    value={formValues.duty_id || ""}
+                    onChange={(value) => {
+                      setValue("duty_id", Number(value) || 0, { shouldValidate: true });
                     }}
-                    options={duties.map((duty: Duty) => ({
-                      value: duty.id,
-                      label: formatDutyDisplay(duty),
-                      ...duty
-                    }))}
-                    onSearch={(search) => {
-                      setDutySearch(search);
-                      const params: DutyParams = {
-                        page: 1,
-                        per_page: 10,
-                        search: search,
-                        is_active: true,
-                      };
-                      if (formValues.guard_id && formValues.guard_id > 0) {
-                        params.guard_id = formValues.guard_id;
-                      }
-                      dispatch(fetchDuties(params));
+                    extraParams={{
+                      is_active: true,
+                      ...(formValues.guard_id ? { guard_id: formValues.guard_id } : {}),
                     }}
-                    placeholder={formValues.guard_id && formValues.guard_id > 0 ? "Select duty" : "Select guard first"}
-                    disabled={isLoading || isFetching || dutiesLoading || !formValues.guard_id || formValues.guard_id === 0}
-                    isLoading={dutiesLoading}
-                    emptyMessage={
-                      !formValues.guard_id || formValues.guard_id === 0
-                        ? "Select a guard first"
-                        : dutySearch
-                          ? "No duties found for this guard"
-                          : "No duties available for this guard"
-                    }
+                    placeholder={formValues.guard_id ? "Select duty" : "Select guard first"}
                     searchPlaceholder="Search duties..."
-                    icon={Briefcase}
-                    iconPosition="left"
-                    displayValue={(value, options) => {
-                      if (!value || value === 0) {
-                        return formValues.guard_id && formValues.guard_id > 0
-                          ? "Select duty"
-                          : "Select guard first";
-                      }
-                      const option = options.find(opt => opt.value === value);
-                      return option?.label || "Select duty";
-                    }}
+                    disabled={isLoading || isFetching || !formValues.guard_id}
+                    enabled={Boolean(isOpen && formValues.guard_id)}
                   />
                   {errors.duty_id && (
                     <p className="text-sm text-red-500 mt-1">{errors.duty_id.message}</p>

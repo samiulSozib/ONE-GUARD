@@ -70,6 +70,7 @@ import { ShiftLog, ShiftLogParams } from "@/app/types/shiftLogs";
 
 // Components
 import SweetAlertService from "@/lib/sweetAlert";
+import { AsyncEntitySelect } from "@/components/ui/async-entity-select";
 
 interface ShiftLogsDataTableProps {
     onViewDetails?: (log: ShiftLog) => void;
@@ -443,19 +444,13 @@ export function ShiftLogsDataTable({
 
                         {/* Guard Filter */}
                         <div>
-                            <Select value={guardFilter} onValueChange={setGuardFilter}>
-                                <SelectTrigger>
-                                    <SelectValue placeholder="All Guards" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">All Guards</SelectItem>
-                                    {guards.map((guard) => (
-                                        <SelectItem key={guard.id} value={guard.id.toString()}>
-                                            {guard.full_name || `Guard #${guard.id}`}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                            <AsyncEntitySelect
+                                entity="guard"
+                                value={guardFilter === "all" ? "" : guardFilter}
+                                onChange={(next) => setGuardFilter(next || "all")}
+                                allLabel="All Guards"
+                                triggerClassName="h-9"
+                            />
                         </div>
 
                         {/* Assignment Filter */}

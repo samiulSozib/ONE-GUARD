@@ -565,7 +565,6 @@ export function ExpenseEditForm({
                                         label: currency.label,
                                         symbol: currency.symbol
                                     }))}
-                                    onSearch={() => {}} // No search needed for currencies
                                     placeholder="Select currency"
                                     disabled={isLoading || isFetching}
                                     emptyMessage="No currencies available"

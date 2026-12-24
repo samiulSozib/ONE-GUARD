@@ -35,6 +35,7 @@ import { format } from "date-fns"
 import { DialogActionFooter } from "../shared/dialog-action-footer"
 import { SearchableDropdownWithIcon } from "../ui/searchable-dropdown-with-icon"
 import { EntityFieldWithCreate } from "../shared/entity-field-with-create"
+import { AsyncEntitySelect } from "../ui/async-entity-select"
 import { CreateSiteWithClientForm } from "@/components/clients/create-site-with-client-form"
 import { SiteLocationCreateForm } from "@/components/site-location/site-location-create-form"
 import { ClientCreateForm } from "@/components/clients/client-create-form"
@@ -477,37 +478,19 @@ export function IncidentCreateForm({
                             error={errors.site_id?.message}
                             createTitle="Create new site"
                             onCreateClick={() => setSiteCreateOpen(true)}
-                            dropdownProps={{
-                                value: formValues.site_id || "",
-                                onValueChange: (value) => {
-                                    setValue("site_id", Number(value), { shouldValidate: true })
-                                },
-                                options: sites.map((site: Site) => ({
-                                    value: site.id,
-                                    label: site.site_name || site.title || `Site ${site.id}`,
-                                    ...site
-                                })),
-                                onSearch: (search) => {
-                                    setSiteSearch(search)
-                                    dispatch(fetchSites({
-                                        page: 1,
-                                        per_page: 10,
-                                        search: search
-                                    }))
-                                },
-                                placeholder: "Select site",
-                                disabled: isLoading || sitesLoading,
-                                isLoading: sitesLoading,
-                                emptyMessage: siteSearch ? "No sites found" : "No sites available",
-                                searchPlaceholder: "Search sites...",
-                                icon: Building,
-                                iconPosition: "left",
-                                displayValue: (value, options) => {
-                                    if (!value) return "Select site"
-                                    const option = options.find(opt => opt.value === value)
-                                    return option?.label || "Select site"
-                                },
-                            }}
+                            dropdown={
+                                <AsyncEntitySelect
+                                    entity="site"
+                                    value={formValues.site_id || ""}
+                                    onChange={(value) => {
+                                        setValue("site_id", Number(value) || 0, { shouldValidate: true })
+                                    }}
+                                    placeholder="Select site"
+                                    searchPlaceholder="Search sites..."
+                                    disabled={isLoading}
+                                    enabled={Boolean(isOpen)}
+                                />
+                            }
                         />
 
                         <EntityFieldWithCreate
@@ -517,36 +500,24 @@ export function IncidentCreateForm({
                             createTitle="Create new location"
                             createDisabled={!selectedSiteId}
                             onCreateClick={() => setLocationCreateOpen(true)}
-                            dropdownProps={{
-                                value: formValues.site_location_id || "",
-                                onValueChange: (value) => {
-                                    setValue(
-                                        "site_location_id",
-                                        value ? Number(value) : null,
-                                        { shouldValidate: true }
-                                    )
-                                },
-                                options: locationOptions,
-                                onSearch: (search) => {
-                                    setLocationSearch(search)
-                                },
-                                placeholder: "Select location",
-                                disabled: isLoading || !selectedSiteId || locationsLoading,
-                                isLoading: locationsLoading,
-                                emptyMessage: !selectedSiteId
-                                    ? "Select a site first"
-                                    : locationSearch
-                                        ? "No locations found"
-                                        : "No locations available",
-                                searchPlaceholder: "Search locations...",
-                                icon: Building,
-                                iconPosition: "left",
-                                displayValue: (value, options) => {
-                                    if (!value) return "Select location"
-                                    const option = options.find(opt => opt.value === value)
-                                    return option?.label || "Select location"
-                                },
-                            }}
+                            dropdown={
+                                <AsyncEntitySelect
+                                    entity="site_location"
+                                    value={formValues.site_location_id || ""}
+                                    onChange={(value) => {
+                                        setValue(
+                                            "site_location_id",
+                                            value ? Number(value) : null,
+                                            { shouldValidate: true }
+                                        )
+                                    }}
+                                    extraParams={selectedSiteId ? { site_id: selectedSiteId, is_active: true } : undefined}
+                                    placeholder="Select location"
+                                    disabled={isLoading || !selectedSiteId}
+                                    enabled={Boolean(isOpen && selectedSiteId)}
+                                    searchPlaceholder="Search locations..."
+                                />
+                            }
                         />
 
                         <EntityFieldWithCreate
@@ -555,37 +526,19 @@ export function IncidentCreateForm({
                             error={errors.client_id?.message}
                             createTitle="Create new client"
                             onCreateClick={() => setClientCreateOpen(true)}
-                            dropdownProps={{
-                                value: formValues.client_id || "",
-                                onValueChange: (value) => {
-                                    setValue("client_id", Number(value), { shouldValidate: true })
-                                },
-                                options: clients.map((client: Client) => ({
-                                    value: client.id,
-                                    label: `${client.full_name} (${client.client_code})`,
-                                    ...client
-                                })),
-                                onSearch: (search) => {
-                                    setClientSearch(search)
-                                    dispatch(fetchClients({
-                                        page: 1,
-                                        per_page: 10,
-                                        search: search
-                                    }))
-                                },
-                                placeholder: "Select client",
-                                disabled: isLoading || clientsLoading,
-                                isLoading: clientsLoading,
-                                emptyMessage: clientSearch ? "No clients found" : "No clients available",
-                                searchPlaceholder: "Search clients...",
-                                icon: Users,
-                                iconPosition: "left",
-                                displayValue: (value, options) => {
-                                    if (!value) return "Select client"
-                                    const option = options.find(opt => opt.value === value)
-                                    return option?.label || "Select client"
-                                },
-                            }}
+                            dropdown={
+                                <AsyncEntitySelect
+                                    entity="client"
+                                    value={formValues.client_id || ""}
+                                    onChange={(value) => {
+                                        setValue("client_id", Number(value) || 0, { shouldValidate: true })
+                                    }}
+                                    placeholder="Select client"
+                                    searchPlaceholder="Search clients..."
+                                    disabled={isLoading}
+                                    enabled={Boolean(isOpen)}
+                                />
+                            }
                         />
                     </div>
 
@@ -595,41 +548,23 @@ export function IncidentCreateForm({
                             label="Guard (Optional)"
                             createTitle="Create new guard"
                             onCreateClick={() => setGuardCreateOpen(true)}
-                            dropdownProps={{
-                                value: formValues.guard_id || "",
-                                onValueChange: (value) => {
-                                    setValue(
-                                        "guard_id",
-                                        value ? Number(value) : null,
-                                        { shouldValidate: true }
-                                    )
-                                },
-                                options: guards.map((guard: Guard) => ({
-                                    value: guard.id,
-                                    label: `${guard.full_name} (${guard.guard_code})`,
-                                    ...guard
-                                })),
-                                onSearch: (search) => {
-                                    setGuardSearch(search)
-                                    dispatch(fetchGuards({
-                                        page: 1,
-                                        per_page: 10,
-                                        search: search
-                                    }))
-                                },
-                                placeholder: "Select guard",
-                                disabled: isLoading || guardsLoading,
-                                isLoading: guardsLoading,
-                                emptyMessage: guardSearch ? "No guards found" : "No guards available",
-                                searchPlaceholder: "Search guards...",
-                                icon: User,
-                                iconPosition: "left",
-                                displayValue: (value, options) => {
-                                    if (!value) return "Select guard (optional)"
-                                    const option = options.find(opt => opt.value === value)
-                                    return option?.label || "Select guard"
-                                },
-                            }}
+                            dropdown={
+                                <AsyncEntitySelect
+                                    entity="guard"
+                                    value={formValues.guard_id || ""}
+                                    onChange={(value) => {
+                                        setValue(
+                                            "guard_id",
+                                            value ? Number(value) : null,
+                                            { shouldValidate: true }
+                                        )
+                                    }}
+                                    placeholder="Select guard"
+                                    searchPlaceholder="Search guards..."
+                                    disabled={isLoading}
+                                    enabled={Boolean(isOpen)}
+                                />
+                            }
                         />
 
                         {/* Reporter Type */}
@@ -643,7 +578,6 @@ export function IncidentCreateForm({
                                     setValue("reporter_type", value.toString(), { shouldValidate: true })
                                 }}
                                 options={reporterTypeOptions}
-                                onSearch={() => {}}
                                 placeholder="Select reporter type"
                                 disabled={isLoading}
                                 emptyMessage="No options available"
@@ -695,7 +629,6 @@ export function IncidentCreateForm({
                                     setValue("incident_type", value.toString(), { shouldValidate: true })
                                 }}
                                 options={incidentTypeOptions}
-                                onSearch={() => {}}
                                 placeholder="Select type"
                                 disabled={isLoading}
                                 emptyMessage="No options available"
@@ -724,7 +657,6 @@ export function IncidentCreateForm({
                                     setValue("severity", value.toString(), { shouldValidate: true })
                                 }}
                                 options={severityOptions}
-                                onSearch={() => {}}
                                 placeholder="Select severity"
                                 disabled={isLoading}
                                 emptyMessage="No options available"

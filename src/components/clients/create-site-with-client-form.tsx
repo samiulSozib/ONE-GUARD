@@ -23,6 +23,7 @@ import { useAppDispatch } from "@/hooks/useAppDispatch"
 import { useAppSelector } from "@/hooks/useAppSelector"
 import { fetchContracts } from "@/store/slices/clientContractSlice"
 import { fetchClients } from "@/store/slices/clientSlice"
+import { AsyncEntitySelect } from "@/components/ui/async-entity-select"
 import { createSite } from "@/store/slices/siteSlice"
 import {
   Building,
@@ -572,22 +573,14 @@ export function CreateSiteWithClientForm({
 
         <div className="space-y-2">
           <Label className="text-sm font-medium">Client *</Label>
-          <SearchableDropdownWithIcon
-            value={formData.client_id?.toString() || ""}
-            onValueChange={(value) => handleClientSelect(Number(value))}
-            options={clients?.map((client: Client) => ({
-              value: client.id,
-              label: `${client.full_name}${client.company_name ? ` (${client.company_name})` : ''}`,
-              ...client
-            })) || []}
-            onSearch={setClientSearch}
+          <AsyncEntitySelect
+            entity="client"
+            value={formData.client_id || ""}
+            onChange={(value) => handleClientSelect(Number(value))}
             placeholder="Search for a client..."
-            disabled={isLoading || clientsLoading}
-            isLoading={clientsLoading}
-            emptyMessage={clientSearch ? "No clients found" : "No clients available"}
             searchPlaceholder="Search clients by name, email, or company..."
-            icon={Users}
-            iconPosition="left"
+            disabled={isLoading}
+            enabled={open}
           />
           {validationErrors.client_id && (
             <p className="text-sm text-red-500 mt-1">{validationErrors.client_id}</p>

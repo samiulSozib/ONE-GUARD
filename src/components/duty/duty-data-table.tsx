@@ -99,11 +99,8 @@ import {
   getDutyRosterStatus,
 } from "@/app/types/duty";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { fetchSites } from "@/store/slices/siteSlice";
-import { fetchGuards } from "@/store/slices/guardSlice";
 import { GuardAssignmentCreateForm } from "@/components/guard-assignment/guard-assignment-create-form";
-import { Site } from "@/app/types/site";
-import { Guard } from "@/app/types/guard";
+import { AsyncEntitySelect } from "@/components/ui/async-entity-select";
 
 // Components
 import { DeleteDialog } from "../shared/delete-dialog";
@@ -340,8 +337,6 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
 
   // Redux state
   const { duties, pagination, isLoading, error } = useAppSelector((state) => state.duty);
-  const { sites } = useAppSelector((state) => state.site);
-  const { guards } = useAppSelector((state) => state.guard);
 
   // Local state
   const [searchTerm, setSearchTerm] = useState("");
@@ -357,6 +352,7 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
   const [selectedDuty, setSelectedDuty] = useState<Duty | null>(null);
 
   // Filter states
+  const [clientFilter, setClientFilter] = useState("all");
   const [siteFilter, setSiteFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [coverageFilter, setCoverageFilter] = useState("all");
@@ -384,10 +380,6 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
     return () => clearInterval(interval);
   }, []);
 
-  useEffect(() => {
-    dispatch(fetchSites({ page: 1, per_page: 100, is_active: true }));
-    dispatch(fetchGuards({ page: 1, per_page: 100, is_active: true }));
-  }, [dispatch]);
 
   // Check if timezones are the same
   const isSameTimezone = (siteTimezone: string | null | undefined): boolean => {
@@ -586,6 +578,7 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
     setSearchTerm("");
     setTitleSearch("");
     setDateFilter(undefined);
+    setClientFilter("all");
     setSiteFilter("all");
     setStatusFilter("all");
     setCoverageFilter("all");
@@ -873,16 +866,13 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
     }
   };
 
-  const siteOptions = (sites || []).map((site: Site) => ({
-    id: site.id,
-    name: site.site_name || site.title || `Site ${site.id}`,
-  }));
 
 
   // Count active filters
   const getActiveFilterCount = () => {
     let count = 0;
     if (searchTerm) count++;
+    if (clientFilter !== "all") count++;
     if (siteFilter !== "all") count++;
     if (statusFilter !== "all") count++;
     if (coverageFilter !== "all") count++;
@@ -1003,22 +993,28 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
             </div>
 
             <div className="xs:col-span-1 sm:col-span-2">
-              <Select value={siteFilter} onValueChange={(v) => setFilterAndResetPage(setSiteFilter, v)}>
-                <SelectTrigger className="w-full h-8 sm:h-9 text-xs sm:text-sm">
-                  <SelectValue placeholder="All Sites" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectLabel>Sites</SelectLabel>
-                    <SelectItem value="all">All Sites</SelectItem>
-                    {siteOptions.map((site) => (
-                      <SelectItem key={site.id} value={String(site.id)}>
-                        {site.name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+              <AsyncEntitySelect
+                entity="client"
+                value={clientFilter === "all" ? "" : clientFilter}
+                onChange={(next) => {
+                  setClientFilter(next || "all");
+                  setSiteFilter("all");
+                  setFilters((prev) => ({ ...prev, page: 1 }));
+                }}
+                allLabel="All Clients"
+                triggerClassName="h-8 sm:h-9 text-xs sm:text-sm"
+              />
+            </div>
+
+            <div className="xs:col-span-1 sm:col-span-2">
+              <AsyncEntitySelect
+                entity="site"
+                value={siteFilter === "all" ? "" : siteFilter}
+                onChange={(next) => setFilterAndResetPage(setSiteFilter, next || "all")}
+                extraParams={clientFilter !== "all" ? { client_id: clientFilter } : undefined}
+                allLabel="All Sites"
+                triggerClassName="h-8 sm:h-9 text-xs sm:text-sm"
+              />
             </div>
 
             <div className="xs:col-span-1 sm:col-span-1">
@@ -1057,22 +1053,13 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
             </div>
 
             <div className="xs:col-span-1 sm:col-span-2">
-              <Select value={guardFilter} onValueChange={(v) => setFilterAndResetPage(setGuardFilter, v)}>
-                <SelectTrigger className="w-full h-8 sm:h-9 text-xs sm:text-sm">
-                  <SelectValue placeholder="All Guards" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectLabel>Assigned Guard</SelectLabel>
-                    <SelectItem value="all">All Guards</SelectItem>
-                    {(guards || []).map((guard: Guard) => (
-                      <SelectItem key={guard.id} value={String(guard.id)}>
-                        {guard.full_name || guard.guard_code || `Guard ${guard.id}`}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+              <AsyncEntitySelect
+                entity="guard"
+                value={guardFilter === "all" ? "" : guardFilter}
+                onChange={(next) => setFilterAndResetPage(setGuardFilter, next || "all")}
+                allLabel="All Guards"
+                triggerClassName="h-8 sm:h-9 text-xs sm:text-sm"
+              />
             </div>
 
             <div className="xs:col-span-1 sm:col-span-1">

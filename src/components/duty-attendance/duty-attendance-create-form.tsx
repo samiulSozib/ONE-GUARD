@@ -29,7 +29,7 @@ import { DialogActionFooter } from "../shared/dialog-action-footer"
 import { useAppSelector } from "@/hooks/useAppSelector"
 import { Guard } from "@/app/types/guard"
 import { Duty } from "@/app/types/duty"
-import { SearchableDropdownWithIcon } from "../ui/searchable-dropdown-with-icon"
+import { AsyncEntitySelect } from "../ui/async-entity-select"
 import { Switch } from "@/components/ui/switch"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { DutyCreateForm } from "../duty/duty-create-form"
@@ -438,37 +438,17 @@ export function DutyAttendanceCreateForm({
             </Label>
             <div className="flex gap-2">
                 <div className="flex-1">
-                    <SearchableDropdownWithIcon
+                    <AsyncEntitySelect
+                        entity="duty"
                         value={formValues.duty_id || ""}
-                        onValueChange={(value) => {
-                            setValue("duty_id", Number(value), { shouldValidate: true })
+                        onChange={(value) => {
+                            setValue("duty_id", Number(value) || 0, { shouldValidate: true })
                         }}
-                        options={duties.map((duty: Duty) => ({
-                            value: duty.id,
-                            label: `${duty.title} (${format(new Date(duty.start_datetime), 'MMM dd')})`,
-                            ...duty
-                        }))}
-                        onSearch={(search) => {
-                            setDutySearch(search)
-                            dispatch(fetchDuties({
-                                page: 1,
-                                per_page: 10,
-                                is_active: true,
-                                search: search
-                            }))
-                        }}
+                        extraParams={{ is_active: true }}
                         placeholder="Select duty"
-                        disabled={isLoading || dutiesLoading || !!preSelectedDuty}
-                        isLoading={dutiesLoading}
-                        emptyMessage={dutySearch ? "No duties found" : "No duties available"}
                         searchPlaceholder="Search duties..."
-                        icon={User}
-                        iconPosition="left"
-                        displayValue={(value, options) => {
-                            if (!value) return "Select duty"
-                            const option = options.find(opt => opt.value === value)
-                            return option?.label || "Select duty"
-                        }}
+                        disabled={isLoading || !!preSelectedDuty}
+                        enabled={Boolean(isOpen)}
                     />
                 </div>
                 <Button
@@ -515,36 +495,16 @@ export function DutyAttendanceCreateForm({
                                     <Label htmlFor="guard" className="text-sm font-medium text-gray-700 dark:text-gray-300">
                                         Officer *
                                     </Label>
-                                    <SearchableDropdownWithIcon
+                                    <AsyncEntitySelect
+                                        entity="guard"
                                         value={formValues.guard_id || ""}
-                                        onValueChange={(value) => {
-                                            setValue("guard_id", Number(value), { shouldValidate: true })
-                                        }}
-                                        options={guards.map((guard: Guard) => ({
-                                            value: guard.id,
-                                            label: `${guard.full_name} ${guard.guard_code} (${guard.guard_type || 'No Badge'})`,
-                                            ...guard
-                                        }))}
-                                        onSearch={(search) => {
-                                            setGuardSearch(search)
-                                            dispatch(fetchGuards({
-                                                page: 1,
-                                                per_page: 10,
-                                                search: search
-                                            }))
+                                        onChange={(value) => {
+                                            setValue("guard_id", Number(value) || 0, { shouldValidate: true })
                                         }}
                                         placeholder="Select officer"
-                                        disabled={isLoading || guardsLoading || !!preSelectedGuard}
-                                        isLoading={guardsLoading}
-                                        emptyMessage={guardSearch ? "No officers found" : "No officers available"}
                                         searchPlaceholder="Search officers..."
-                                        icon={Shield}
-                                        iconPosition="left"
-                                        displayValue={(value, options) => {
-                                            if (!value) return "Select officer"
-                                            const option = options.find(opt => opt.value === value)
-                                            return option?.label || "Select officer"
-                                        }}
+                                        disabled={isLoading || !!preSelectedGuard}
+                                        enabled={Boolean(isOpen)}
                                     />
                                     {errors.guard_id && (
                                         <p className="text-sm text-red-500 mt-1">{errors.guard_id.message}</p>

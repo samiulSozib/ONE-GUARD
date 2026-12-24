@@ -32,6 +32,7 @@ import { Guard } from "@/app/types/guard"
 import { Client } from "@/app/types/client"
 import { SearchableDropdownWithIcon } from "../ui/searchable-dropdown-with-icon"
 import { EntityFieldWithCreate } from "../shared/entity-field-with-create"
+import { AsyncEntitySelect } from "../ui/async-entity-select"
 import { GuardCreateForm } from "@/components/guard/guard-create-form"
 import { ClientCreateForm } from "@/components/clients/client-create-form"
 import { CreateSiteWithClientForm } from "@/components/clients/create-site-with-client-form"
@@ -517,37 +518,19 @@ export function ComplaintCreateForm({
                                 error={errors.against_id?.message}
                                 createTitle="Create new client"
                                 onCreateClick={() => setClientCreateOpen(true)}
-                                dropdownProps={{
-                                    value: formValues.against_id || "",
-                                    onValueChange: (value) => {
-                                        setValue("against_id", Number(value), { shouldValidate: true })
-                                    },
-                                    options: clients.map((client: Client) => ({
-                                        value: client.id,
-                                        label: formatClientDisplay(client),
-                                        ...client
-                                    })),
-                                    onSearch: (search) => {
-                                        setClientSearch(search)
-                                        dispatch(fetchClients({
-                                            page: 1,
-                                            per_page: 10,
-                                            search: search
-                                        }))
-                                    },
-                                    placeholder: "Select client",
-                                    disabled: isLoading || clientsLoading,
-                                    isLoading: clientsLoading,
-                                    emptyMessage: clientSearch ? "No clients found" : "No clients available",
-                                    searchPlaceholder: "Search clients by name or company...",
-                                    icon: Users,
-                                    iconPosition: "left",
-                                    displayValue: (value, options) => {
-                                        if (!value) return "Select client"
-                                        const option = options.find(opt => opt.value === value)
-                                        return option?.label || "Select client"
-                                    },
-                                }}
+                                dropdown={
+                                    <AsyncEntitySelect
+                                        entity="client"
+                                        value={formValues.against_id || ""}
+                                        onChange={(value) => {
+                                            setValue("against_id", Number(value) || 0, { shouldValidate: true })
+                                        }}
+                                        placeholder="Select client"
+                                        searchPlaceholder="Search clients by name or company..."
+                                        disabled={isLoading}
+                                        enabled={Boolean(isOpen)}
+                                    />
+                                }
                             />
                         </div>
                     </div>
@@ -565,41 +548,21 @@ export function ComplaintCreateForm({
                                 error={errors.site_id?.message}
                                 createTitle="Create new site"
                                 onCreateClick={() => setSiteCreateOpen(true)}
-                                dropdownProps={{
-                                    value: formValues.site_id || "",
-                                    onValueChange: (value) => {
-                                        const siteId = Number(value)
-                                        setValue("site_id", siteId, { shouldValidate: true })
-                                        setValue("site_location_id", undefined)
-                                        setLocationSearch("")
-                                    },
-                                    options: sites.map((site: Site) => ({
-                                        value: site.id,
-                                        label: formatSiteDisplay(site),
-                                        ...site
-                                    })),
-                                    onSearch: (search) => {
-                                        setSiteSearch(search)
-                                        dispatch(fetchSites({
-                                            page: 1,
-                                            per_page: 10,
-                                            is_active: true,
-                                            search: search
-                                        }))
-                                    },
-                                    placeholder: "Select site",
-                                    disabled: isLoading || sitesLoading,
-                                    isLoading: sitesLoading,
-                                    emptyMessage: siteSearch ? "No sites found" : "No sites available",
-                                    searchPlaceholder: "Search sites by name or code...",
-                                    icon: Building,
-                                    iconPosition: "left",
-                                    displayValue: (value, options) => {
-                                        if (!value) return "Select site"
-                                        const option = options.find(opt => opt.value === value)
-                                        return option?.label || "Select site"
-                                    },
-                                }}
+                                dropdown={
+                                    <AsyncEntitySelect
+                                        entity="site"
+                                        value={formValues.site_id || ""}
+                                        onChange={(value) => {
+                                            const siteId = Number(value) || 0
+                                            setValue("site_id", siteId, { shouldValidate: true })
+                                            setValue("site_location_id", undefined)
+                                        }}
+                                        placeholder="Select site"
+                                        searchPlaceholder="Search sites by name or code..."
+                                        disabled={isLoading}
+                                        enabled={Boolean(isOpen)}
+                                    />
+                                }
                             />
 
                             <EntityFieldWithCreate

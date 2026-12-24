@@ -15,22 +15,17 @@ import {
   CalendarIcon,
   Plus,
   User,
-  Briefcase,
   Users,
   Calendar,
   AlertCircle,
   CheckCircle,
   XCircle,
   Trash2,
-  ChevronDown,
   Clock
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { Calendar as CalendarComponent } from "../ui/calender";
 import { useAppDispatch } from "@/hooks/useAppDispatch";
-import { fetchGuards } from "@/store/slices/guardSlice";
-import { fetchDuties } from "@/store/slices/dutySlice";
-import { fetchDutySchedules } from "@/store/slices/duty-schedule.slice";
 import { cn } from "@/lib/utils";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -38,23 +33,11 @@ import { z } from "zod";
 import SweetAlertService, { shouldSuppressDialogClose } from "@/lib/sweetAlert";
 import { format } from "date-fns";
 import { DialogActionFooter } from "../shared/dialog-action-footer";
-import { useAppSelector } from "@/hooks/useAppSelector";
-import { Guard } from "@/app/types/guard";
-import { Duty, DutyParams } from "@/app/types/duty";
-import { DutySchedule } from "@/app/types/duty-schedule";
-import { SearchableDropdownWithIcon } from "../ui/searchable-dropdown-with-icon";
+import { AsyncEntitySelect } from "../ui/async-entity-select";
+import type { LookupRecord } from "@/lib/paginated-lookup";
 import { Badge } from "../ui/badge";
 import { ScrollArea } from "../ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   createAssignment,
   bulkScheduleAssignments
@@ -115,14 +98,9 @@ export function GuardAssignmentCreateForm({
   const [activeTab, setActiveTab] = useState<"single" | "bulk">("single");
   const [dutyCreateDialogOpen, setDutyCreateDialogOpen] = useState(false);
 
-  // Single assignment states
-  const [guardSearch, setGuardSearch] = useState("");
-  const [dutySearch, setDutySearch] = useState("");
-
   // Bulk assignment states
   const [selectedGuardIds, setSelectedGuardIds] = useState<number[]>([]);
-  const [bulkGuardSearch, setBulkGuardSearch] = useState("");
-  const [scheduleSearch, setScheduleSearch] = useState("");
+  const [selectedGuards, setSelectedGuards] = useState<Array<{ id: number; label: string }>>([]);
   const [dateFrom, setDateFrom] = useState<Date | undefined>(undefined);
   const [dateTo, setDateTo] = useState<Date | undefined>(undefined);
   const [bulkResult, setBulkResult] = useState<{
@@ -131,11 +109,6 @@ export function GuardAssignmentCreateForm({
     total: number;
     details?: Array<{ duty_id: number; guard_id: number; reason: string; message: string }>;
   } | null>(null);
-
-  // Redux states
-  const { guards, isLoading: guardsLoading } = useAppSelector((state) => state.guard);
-  const { duties, isLoading: dutiesLoading } = useAppSelector((state) => state.duty);
-  const { items: schedules, isLoading: schedulesLoading } = useAppSelector((state) => state.dutySchedule);
 
   // Single assignment form
   const {
@@ -185,94 +158,9 @@ export function GuardAssignmentCreateForm({
 
   useEffect(() => {
     if (isOpen) {
-      dispatch(fetchGuards({ page: 1, per_page: 100, is_active: true }));
-      dispatch(fetchDuties({ page: 1, per_page: 100, is_active: true }));
-      dispatch(fetchDutySchedules({ page: 1, per_page: 100, is_active: true, schedule_type: 'recurring' }));
       setBulkResult(null);
     }
-  }, [isOpen, dispatch]);
-
-  useEffect(() => {
-    if (singleFormValues.guard_id && singleFormValues.guard_id > 0) {
-      const params: DutyParams = {
-        page: 1,
-        per_page: 100,
-        guard_id: singleFormValues.guard_id,
-        is_active: true,
-      };
-      dispatch(fetchDuties(params));
-    }
-  }, [singleFormValues.guard_id, dispatch]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (guardSearch.trim() || guardSearch === "") {
-        dispatch(fetchGuards({
-          page: 1,
-          per_page: 10,
-          search: guardSearch.trim(),
-          is_active: true,
-        }));
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [guardSearch, dispatch]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (dutySearch.trim() || dutySearch === "") {
-        const params: DutyParams = {
-          page: 1,
-          per_page: 10,
-          search: dutySearch.trim(),
-          is_active: true,
-        };
-        if (singleFormValues.guard_id && singleFormValues.guard_id > 0) {
-          params.guard_id = singleFormValues.guard_id;
-        }
-        dispatch(fetchDuties(params));
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [dutySearch, singleFormValues.guard_id, dispatch]);
-
-  // ---- Bulk Assignment Effects ----
-
-  useEffect(() => {
-    if (activeTab === "bulk") {
-      dispatch(fetchGuards({ page: 1, per_page: 100, is_active: true }));
-      dispatch(fetchDutySchedules({ page: 1, per_page: 100, is_active: true, schedule_type: 'recurring' }));
-    }
-  }, [activeTab, dispatch]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (bulkGuardSearch.trim() || bulkGuardSearch === "") {
-        dispatch(fetchGuards({
-          page: 1,
-          per_page: 10,
-          search: bulkGuardSearch.trim(),
-          is_active: true,
-        }));
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [bulkGuardSearch, dispatch]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (scheduleSearch.trim() || scheduleSearch === "") {
-        dispatch(fetchDutySchedules({
-          page: 1,
-          per_page: 10,
-          search: scheduleSearch.trim(),
-          is_active: true,
-          schedule_type: 'recurring',
-        }));
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [scheduleSearch, dispatch]);
+  }, [isOpen]);
 
   useEffect(() => {
     if (dateFrom) {
@@ -296,22 +184,11 @@ export function GuardAssignmentCreateForm({
 
   // ---- Helper Functions ----
 
-  const formatGuardDisplay = (guard: Partial<Guard>) => {
+  const formatGuardDisplay = (guard?: LookupRecord | null) => {
     if (!guard) return "";
-    return `${guard.full_name || 'Unknown'} (${guard.guard_code || 'No Code'})`;
-  };
-
-  const formatDutyDisplay = (duty: Partial<Duty>) => {
-    if (!duty) return "";
-    const siteName = duty.site?.site_name || 'No Site';
-    const date = duty.duty_date ? format(new Date(duty.duty_date), 'MMM dd') : '';
-    return `${duty.title || 'Untitled Duty'} - ${siteName}${date ? ` (${date})` : ''}`;
-  };
-
-  const formatScheduleDisplay = (schedule: Partial<DutySchedule>) => {
-    if (!schedule) return "";
-    const freq = schedule.recurrence_frequency ? ` - ${schedule.recurrence_frequency}` : '';
-    return `${schedule.title || 'Untitled Schedule'}${freq}`;
+    const name = typeof guard.full_name === "string" ? guard.full_name : "Unknown";
+    const code = typeof guard.guard_code === "string" ? guard.guard_code : "No Code";
+    return `${name} (${code})`;
   };
 
   const formatDateDisplay = (date: Date | undefined) => {
@@ -319,35 +196,32 @@ export function GuardAssignmentCreateForm({
     return format(date, 'MMM dd, yyyy');
   };
 
-  const toggleGuardSelection = (guardId: number) => {
+  const toggleGuardSelection = (guardId: number, item?: LookupRecord | null) => {
     setSelectedGuardIds(prev => {
       if (prev.includes(guardId)) {
         return prev.filter(id => id !== guardId);
-      } else {
-        return [...prev, guardId];
       }
+      return [...prev, guardId];
+    });
+    setSelectedGuards(prev => {
+      if (prev.some(guard => guard.id === guardId)) {
+        return prev.filter(guard => guard.id !== guardId);
+      }
+      return [...prev, { id: guardId, label: formatGuardDisplay(item) || `Guard #${guardId}` }];
     });
   };
 
   const removeGuard = (guardId: number) => {
     setSelectedGuardIds(prev => prev.filter(id => id !== guardId));
+    setSelectedGuards(prev => prev.filter(guard => guard.id !== guardId));
   };
 
   const clearAllGuards = () => {
     setSelectedGuardIds([]);
+    setSelectedGuards([]);
   };
 
   const handleDutyCreated = () => {
-    const params: DutyParams = {
-      page: 1,
-      per_page: 10,
-      search: dutySearch.trim(),
-      is_active: true,
-    };
-    if (singleFormValues.guard_id && singleFormValues.guard_id > 0) {
-      params.guard_id = singleFormValues.guard_id;
-    }
-    dispatch(fetchDuties(params));
     setDutyCreateDialogOpen(false);
   };
 
@@ -369,8 +243,6 @@ export function GuardAssignmentCreateForm({
           'Guard has been assigned to duty successfully.'
         ).then(() => {
           resetSingle();
-          setGuardSearch("");
-          setDutySearch("");
           onSuccess?.();
           onOpenChange?.(false);
         });
@@ -485,11 +357,8 @@ export function GuardAssignmentCreateForm({
   const resetAll = () => {
     resetSingle();
     resetBulk();
-    setGuardSearch("");
-    setDutySearch("");
-    setBulkGuardSearch("");
-    setScheduleSearch("");
     setSelectedGuardIds([]);
+    setSelectedGuards([]);
     setDateFrom(undefined);
     setDateTo(undefined);
     setBulkResult(null);
@@ -501,8 +370,6 @@ export function GuardAssignmentCreateForm({
     onSuccess?.();
     onOpenChange?.(false);
   };
-
-  const selectedGuards = guards.filter(g => selectedGuardIds.includes(g.id));
 
   return (
     <>
@@ -540,39 +407,17 @@ export function GuardAssignmentCreateForm({
                     <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                       Guard <span className="text-red-500">*</span>
                     </Label>
-                    <SearchableDropdownWithIcon
-                      value={singleFormValues.guard_id || 0}
-                      onValueChange={(value) => {
-                        setSingleValue("guard_id", Number(value), { shouldValidate: true });
+                    <AsyncEntitySelect
+                      entity="guard"
+                      value={singleFormValues.guard_id || ""}
+                      onChange={(value) => {
+                        setSingleValue("guard_id", Number(value) || 0, { shouldValidate: true });
                         setSingleValue("duty_id", 0);
-                        setDutySearch("");
-                      }}
-                      options={guards.map((guard: Guard) => ({
-                        value: guard.id,
-                        label: formatGuardDisplay(guard),
-                        ...guard
-                      }))}
-                      onSearch={(search) => {
-                        setGuardSearch(search);
-                        dispatch(fetchGuards({
-                          page: 1,
-                          per_page: 10,
-                          search: search,
-                          is_active: true,
-                        }));
                       }}
                       placeholder="Select guard"
-                      disabled={isLoading || guardsLoading}
-                      isLoading={guardsLoading}
-                      emptyMessage={guardSearch ? "No guards found" : "No guards available"}
                       searchPlaceholder="Search guards by name or code..."
-                      icon={User}
-                      iconPosition="left"
-                      displayValue={(value, options) => {
-                        if (!value || value === 0) return "Select guard";
-                        const option = options.find(opt => opt.value === value);
-                        return option?.label || "Select guard";
-                      }}
+                      disabled={isLoading}
+                      enabled={Boolean(isOpen)}
                     />
                     {singleErrors.guard_id && (
                       <p className="text-sm text-red-500 mt-1">{singleErrors.guard_id.message}</p>
@@ -586,51 +431,25 @@ export function GuardAssignmentCreateForm({
                     </Label>
                     <div className="flex gap-2">
                       <div className="flex-1">
-                        <SearchableDropdownWithIcon
-                          value={singleFormValues.duty_id || 0}
-                          onValueChange={(value) => {
-                            setSingleValue("duty_id", Number(value), { shouldValidate: true });
+                        <AsyncEntitySelect
+                          entity="duty"
+                          value={singleFormValues.duty_id || ""}
+                          onChange={(value) => {
+                            setSingleValue("duty_id", Number(value) || 0, { shouldValidate: true });
                           }}
-                          options={duties.map((duty: Duty) => ({
-                            value: duty.id,
-                            label: formatDutyDisplay(duty),
-                            ...duty
-                          }))}
-                          onSearch={(search) => {
-                            setDutySearch(search);
-                            const params: DutyParams = {
-                              page: 1,
-                              per_page: 10,
-                              search: search,
-                              is_active: true,
-                            };
-                            if (singleFormValues.guard_id && singleFormValues.guard_id > 0) {
-                              params.guard_id = singleFormValues.guard_id;
-                            }
-                            dispatch(fetchDuties(params));
+                          extraParams={{
+                            is_active: true,
+                            ...(singleFormValues.guard_id ? { guard_id: singleFormValues.guard_id } : {}),
                           }}
-                          placeholder={singleFormValues.guard_id && singleFormValues.guard_id > 0 ? "Select duty" : "Select guard first"}
-                          disabled={isLoading || dutiesLoading || !singleFormValues.guard_id || singleFormValues.guard_id === 0}
-                          isLoading={dutiesLoading}
-                          emptyMessage={
-                            !singleFormValues.guard_id || singleFormValues.guard_id === 0
-                              ? "Select a guard first"
-                              : dutySearch
-                                ? "No duties found for this guard"
-                                : "No duties available for this guard"
-                          }
+                          placeholder={singleFormValues.guard_id ? "Select duty" : "Select guard first"}
                           searchPlaceholder="Search duties by title or site..."
-                          icon={Briefcase}
-                          iconPosition="left"
-                          displayValue={(value, options) => {
-                            if (!value || value === 0) {
-                              return singleFormValues.guard_id && singleFormValues.guard_id > 0
-                                ? "Select duty"
-                                : "Select guard first";
-                            }
-                            const option = options.find(opt => opt.value === value);
-                            return option?.label || "Select duty";
-                          }}
+                          emptyMessage={
+                            !singleFormValues.guard_id
+                              ? "Select a guard first"
+                              : "No duties available for this guard"
+                          }
+                          disabled={isLoading || !singleFormValues.guard_id}
+                          enabled={Boolean(isOpen && singleFormValues.guard_id)}
                         />
                       </div>
                       <Button
@@ -733,39 +552,17 @@ export function GuardAssignmentCreateForm({
                       <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                         Shift Schedule <span className="text-red-500">*</span>
                       </Label>
-                      <SearchableDropdownWithIcon
-                        value={bulkFormValues.duty_schedule_id || 0}
-                        onValueChange={(value) => {
-                          setBulkValue("duty_schedule_id", Number(value), { shouldValidate: true });
+                      <AsyncEntitySelect
+                        entity="duty_schedule"
+                        value={bulkFormValues.duty_schedule_id || ""}
+                        onChange={(value) => {
+                          setBulkValue("duty_schedule_id", Number(value) || 0, { shouldValidate: true });
                         }}
-                        options={schedules.map((schedule: DutySchedule) => ({
-                          value: schedule.id,
-                          label: formatScheduleDisplay(schedule),
-                          subtitle: schedule.recurrence_frequency ? `Every ${schedule.recurrence_frequency}` : '',
-                          ...schedule
-                        }))}
-                        onSearch={(search) => {
-                          setScheduleSearch(search);
-                          dispatch(fetchDutySchedules({
-                            page: 1,
-                            per_page: 10,
-                            search: search,
-                            is_active: true,
-                            schedule_type: 'recurring',
-                          }));
-                        }}
+                        extraParams={{ is_active: true, schedule_type: "recurring" }}
                         placeholder="Select duty schedule"
-                        disabled={isLoading || schedulesLoading}
-                        isLoading={schedulesLoading}
-                        emptyMessage={scheduleSearch ? "No schedules found" : "No schedules available"}
                         searchPlaceholder="Search schedules by title..."
-                        icon={Calendar}
-                        iconPosition="left"
-                        displayValue={(value, options) => {
-                          if (!value || value === 0) return "Select duty schedule";
-                          const option = options.find(opt => opt.value === value);
-                          return option?.label || "Select duty schedule";
-                        }}
+                        disabled={isLoading}
+                        enabled={Boolean(isOpen && activeTab === "bulk")}
                       />
                       {bulkErrors.duty_schedule_id && (
                         <p className="text-sm text-red-500 mt-1">{bulkErrors.duty_schedule_id.message}</p>
@@ -781,37 +578,16 @@ export function GuardAssignmentCreateForm({
                       <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                         Select Guards <span className="text-red-500">*</span>
                       </Label>
-                      <SearchableDropdownWithIcon
+                      <AsyncEntitySelect
+                        entity="guard"
                         value=""
-                        onValueChange={(value) => {
-                          if (value) {
-                            toggleGuardSelection(Number(value));
-                            // Reset the dropdown value after selection
-                            const input = document.querySelector('input[placeholder="Search and select guards..."]') as HTMLInputElement;
-                            if (input) input.value = '';
-                          }
-                        }}
-                        options={guards.map((guard: Guard) => ({
-                          value: guard.id,
-                          label: formatGuardDisplay(guard),
-                          ...guard
-                        }))}
-                        onSearch={(search) => {
-                          setBulkGuardSearch(search);
-                          dispatch(fetchGuards({
-                            page: 1,
-                            per_page: 10,
-                            search: search,
-                            is_active: true,
-                          }));
+                        onChange={(value, item) => {
+                          if (value) toggleGuardSelection(Number(value), item);
                         }}
                         placeholder="Search and select guards..."
-                        disabled={isLoading || guardsLoading}
-                        isLoading={guardsLoading}
-                        emptyMessage={bulkGuardSearch ? "No guards found" : "No guards available"}
                         searchPlaceholder="Search guards by name or code..."
-                        icon={User}
-                        iconPosition="left"
+                        disabled={isLoading}
+                        enabled={Boolean(isOpen && activeTab === "bulk")}
                       />
                       {bulkErrors.guard_ids && (
                         <p className="text-sm text-red-500 mt-1">{bulkErrors.guard_ids.message}</p>
@@ -841,7 +617,7 @@ export function GuardAssignmentCreateForm({
                                 variant="secondary"
                                 className="flex items-center gap-1 px-3 py-1.5 text-sm"
                               >
-                                {formatGuardDisplay(guard)}
+                                {guard.label}
                                 <button
                                   type="button"
                                   onClick={() => removeGuard(guard.id)}

@@ -6,6 +6,7 @@ import { format, startOfMonth, endOfMonth } from "date-fns";
 import { Loader2, Plus, Trash2, Users } from "lucide-react";
 import type { Client } from "@/app/types/client";
 import { EntityFieldWithCreate } from "@/components/shared/entity-field-with-create";
+import { AsyncEntitySelect } from "@/components/ui/async-entity-select";
 import { ClientCreateForm } from "@/components/clients/client-create-form";
 import {
   Dialog,
@@ -168,30 +169,16 @@ export default function InvoiceCreateDialog({
               required
               createTitle="Create new client"
               onCreateClick={() => setClientCreateOpen(true)}
-              dropdownProps={{
-                value: selectedClientId,
-                onValueChange: (value) => setSelectedClientId(String(value)),
-                options: clients.map((c: Client) => ({
-                  value: c.id,
-                  label: `${c.company_name || c.full_name || `Client #${c.id}`}${c.client_code ? ` (${c.client_code})` : ""}`,
-                  ...c,
-                })),
-                onSearch: (search) => {
-                  setClientSearch(search);
-                  dispatch(fetchClients({ page: 1, per_page: 50, search }));
-                },
-                placeholder: "Select client",
-                disabled: !!clientId,
-                emptyMessage: clientSearch ? "No clients found" : "No clients available",
-                searchPlaceholder: "Search clients...",
-                icon: Users,
-                iconPosition: "left",
-                displayValue: (value, options) => {
-                  if (!value) return "Select client";
-                  const option = options.find((opt) => String(opt.value) === String(value));
-                  return option?.label || "Select client";
-                },
-              }}
+              dropdown={
+                <AsyncEntitySelect
+                  entity="client"
+                  value={selectedClientId}
+                  onChange={(value) => setSelectedClientId(value)}
+                  placeholder="Select client"
+                  searchPlaceholder="Search clients..."
+                  disabled={!!clientId}
+                />
+              }
             />
           </div>
           <div>

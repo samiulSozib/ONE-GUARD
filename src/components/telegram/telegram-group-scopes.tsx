@@ -36,7 +36,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { SearchableDropdownWithIcon } from "@/components/ui/searchable-dropdown-with-icon";
+import { AsyncEntitySelect } from "@/components/ui/async-entity-select";
 import {
   AlertCircle,
   Building,
@@ -566,100 +566,26 @@ const TelegramGroupScopes = ({
                             : "Client"}
                         </Label>
                         {row.scope_type === "site" ? (
-                          <SearchableDropdownWithIcon
+                          <AsyncEntitySelect
+                            entity="site"
                             value={row.scope_id}
-                            onValueChange={(value) =>
-                              updateScope(
-                                row.key,
-                                "scope_id",
-                                String(value)
-                              )
+                            onChange={(value) =>
+                              updateScope(row.key, "scope_id", String(value))
                             }
-                            options={sites.map((site: Site) => ({
-                              value: site.id,
-                              label: `#${site.id} — ${getSiteName(site)}`,
-                              ...site,
-                            }))}
-                            onSearch={(search) => {
-                              setSiteSearch(search);
-                              dispatch(
-                                fetchSites({
-                                  page: 1,
-                                  per_page: 20,
-                                  search,
-                                })
-                              );
-                            }}
                             placeholder="Select site"
-                            disabled={
-                              isSaving ||
-                              sitesLoading
-                            }
-                            isLoading={sitesLoading}
-                            emptyMessage={
-                              siteSearch
-                                ? "No sites found"
-                                : "No sites available"
-                            }
                             searchPlaceholder="Search sites by name..."
-                            icon={Building}
-                            iconPosition="left"
-                            displayValue={(value, options) => {
-                              if (!value) return "Select site";
-                              const option = options.find(
-                                (item) =>
-                                  String(item.value) === String(value)
-                              );
-                              return option?.label || `Site ID #${value}`;
-                            }}
+                            disabled={isSaving}
                           />
                         ) : (
-                          <SearchableDropdownWithIcon
+                          <AsyncEntitySelect
+                            entity="client"
                             value={row.scope_id}
-                            onValueChange={(value) =>
-                              updateScope(
-                                row.key,
-                                "scope_id",
-                                String(value)
-                              )
+                            onChange={(value) =>
+                              updateScope(row.key, "scope_id", String(value))
                             }
-                            options={clients.map((client: Client) => ({
-                              value: client.id,
-                              label: `#${client.id} — ${getClientName(client)}`,
-                              ...client,
-                            }))}
-                            onSearch={(search) => {
-                              setClientSearch(search);
-                              dispatch(
-                                fetchClients({
-                                  page: 1,
-                                  per_page: 20,
-                                  search,
-                                })
-                              );
-                            }}
                             placeholder="Select client"
-                            disabled={
-                              isSaving ||
-                              clientsLoading
-                            }
-                            isLoading={clientsLoading}
-                            emptyMessage={
-                              clientSearch
-                                ? "No clients found"
-                                : "No clients available"
-                            }
-                            searchPlaceholder="Search clients by name..."
-                            icon={Users}
-                            iconPosition="left"
-                            displayValue={(value, options) => {
-                              if (!value) return "Select client";
-                              const option = options.find(
-                                (item) =>
-                                  String(item.value) === String(value)
-                              );
-                              return option?.label || `Client ID #${value}`;
-                            }}
+                            searchPlaceholder="Search clients..."
+                            disabled={isSaving}
                           />
                         )}
                         {row.scope_id && (

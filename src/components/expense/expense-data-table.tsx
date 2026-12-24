@@ -36,6 +36,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
+import { AsyncEntitySelect } from "@/components/ui/async-entity-select";
 import {
   Select,
   SelectContent,
@@ -484,23 +485,13 @@ export function ExpenseDataTable({ onAddClick, onViewClick }: ExpenseDataTablePr
 
             {/* Site Filter */}
             <div className="sm:col-span-3">
-              <Select 
-                value={filters.site_id?.toString() || "all"} 
-                onValueChange={handleSiteFilter}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Select site" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectLabel>All Sites</SelectLabel>
-                    <SelectItem value="all">All Sites</SelectItem>
-                    <SelectItem value="1">Main Office</SelectItem>
-                    <SelectItem value="2">Branch A</SelectItem>
-                    <SelectItem value="3">Branch B</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+              <AsyncEntitySelect
+                entity="site"
+                value={filters.site_id ? String(filters.site_id) : ""}
+                onChange={(next) => handleSiteFilter(next || "all")}
+                allLabel="All Sites"
+                triggerClassName="h-9"
+              />
             </div>
 
             {/* Date Filter */}

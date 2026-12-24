@@ -22,7 +22,8 @@ interface EntityFieldWithCreateProps {
   error?: string
   hint?: string
   className?: string
-  dropdownProps: DropdownProps
+  dropdownProps?: DropdownProps
+  dropdown?: ReactNode
   /** When false, + is hidden (e.g. missing permission). Default true. */
   canCreate?: boolean
   createDisabled?: boolean
@@ -43,6 +44,7 @@ export function EntityFieldWithCreate({
   hint,
   className,
   dropdownProps,
+  dropdown,
   canCreate = true,
   createDisabled,
   createTitle = 'Create new',
@@ -59,7 +61,7 @@ export function EntityFieldWithCreate({
       </Label>
       <div className="flex gap-2">
         <div className="flex-1 min-w-0">
-          <SearchableDropdownWithIcon {...dropdownProps} />
+          {dropdown ?? (dropdownProps ? <SearchableDropdownWithIcon {...dropdownProps} /> : null)}
         </div>
         {showCreate && (
           <Button
@@ -68,7 +70,7 @@ export function EntityFieldWithCreate({
             size="icon"
             className="shrink-0 h-10 w-10"
             onClick={onCreateClick}
-            disabled={createDisabled || dropdownProps.disabled}
+            disabled={createDisabled || dropdownProps?.disabled}
             title={createTitle}
           >
             <Plus className="h-4 w-4" />

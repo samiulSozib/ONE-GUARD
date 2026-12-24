@@ -13,12 +13,9 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { useAppDispatch } from "@/hooks/useAppDispatch";
-import { useAppSelector } from "@/hooks/useAppSelector";
-import { fetchGuards } from "@/store/slices/guardSlice";
 import { replaceGuard } from "@/store/slices/guardAssignmentSlice";
-import { SearchableDropdownWithIcon } from "../ui/searchable-dropdown-with-icon";
+import { AsyncEntitySelect } from "../ui/async-entity-select";
 import { User, Users, Clock, CheckCircle, XCircle } from "lucide-react";
-import { Guard } from "@/app/types/guard";
 import { GuardAssignment } from "@/app/types/guardAssignment";
 import SweetAlertService from "@/lib/sweetAlert";
 import { DialogActionFooter } from "../shared/dialog-action-footer";
@@ -44,38 +41,15 @@ export function ReplaceGuardDialog({
   const [isLoading, setIsLoading] = useState(false);
   const [selectedGuardId, setSelectedGuardId] = useState<number>(0);
   const [scope, setScope] = useState<ReplacementScope>("this_duty");
-  const [guardSearch, setGuardSearch] = useState("");
   const [result, setResult] = useState<ReplaceGuardResponse | null>(null);
-
-  const { guards, isLoading: guardsLoading } = useAppSelector((state) => state.guard);
 
   useEffect(() => {
     if (isOpen) {
-      dispatch(fetchGuards({ page: 1, per_page: 100, is_active: true }));
       setSelectedGuardId(0);
       setScope("this_duty");
       setResult(null);
     }
-  }, [isOpen, dispatch]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (guardSearch.trim() || guardSearch === "") {
-        dispatch(fetchGuards({
-          page: 1,
-          per_page: 10,
-          search: guardSearch.trim(),
-          is_active: true,
-        }));
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [guardSearch, dispatch]);
-
-  const formatGuardDisplay = (guard: Partial<Guard>) => {
-    if (!guard) return "";
-    return `${guard.full_name || 'Unknown'} (${guard.guard_code || 'No Code'})`;
-  };
+  }, [isOpen]);
 
   const handleReplace = async () => {
     if (!assignment) return;
@@ -284,34 +258,16 @@ export function ReplaceGuardDialog({
                 <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                   Replacement Guard <span className="text-red-500">*</span>
                 </Label>
-                <SearchableDropdownWithIcon
-                  value={selectedGuardId || 0}
-                  onValueChange={(value) => {
-                    setSelectedGuardId(Number(value));
-                  }}
-                  options={guards
-                    .filter((guard: Guard) => guard.id !== assignment?.guard_id)
-                    .map((guard: Guard) => ({
-                      value: guard.id,
-                      label: formatGuardDisplay(guard),
-                      ...guard
-                    }))}
-                  onSearch={(search) => {
-                    setGuardSearch(search);
-                    dispatch(fetchGuards({
-                      page: 1,
-                      per_page: 10,
-                      search: search,
-                      is_active: true,
-                    }));
+                <AsyncEntitySelect
+                  entity="guard"
+                  value={selectedGuardId || ""}
+                  onChange={(value) => {
+                    setSelectedGuardId(Number(value) || 0);
                   }}
                   placeholder="Search and select replacement guard..."
-                  disabled={isLoading || guardsLoading}
-                  isLoading={guardsLoading}
-                  emptyMessage={guardSearch ? "No guards found" : "No guards available"}
                   searchPlaceholder="Search guards by name or code..."
-                  icon={User}
-                  iconPosition="left"
+                  disabled={isLoading}
+                  enabled={isOpen}
                 />
                 {selectedGuardId === assignment?.guard_id && (
                   <p className="text-sm text-amber-600 mt-1">

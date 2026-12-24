@@ -432,7 +432,6 @@ export function JobEditForm({
                                         setValue("employment_type", value.toString(), { shouldValidate: true })
                                     }}
                                     options={employmentTypes}
-                                    onSearch={() => { }}
                                     placeholder="Select employment type"
                                     disabled={isLoading}
                                     emptyMessage="No employment types available"
@@ -456,7 +455,6 @@ export function JobEditForm({
                                         setValue("payment_type", value.toString(), { shouldValidate: true })
                                     }}
                                     options={paymentTypes}
-                                    onSearch={() => { }}
                                     placeholder="Select payment type"
                                     disabled={isLoading}
                                     emptyMessage="No payment types available"

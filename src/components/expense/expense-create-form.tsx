@@ -31,6 +31,7 @@ import SweetAlertService from "@/lib/sweetAlert"
 import { format } from "date-fns"
 import { DialogActionFooter } from "../shared/dialog-action-footer"
 import { SearchableDropdownWithIcon } from "../ui/searchable-dropdown-with-icon"
+import { AsyncEntitySelect } from "../ui/async-entity-select"
 import { fetchExpenseCategorys } from "@/store/slices/expenseCategorySlice"
 import { ExpenseCategoryCreateForm } from "../expense-category/expense-category-create-form"
 import { CreateSiteWithClientForm } from '@/components/clients/create-site-with-client-form'
@@ -374,37 +375,16 @@ export function ExpenseCreateForm({
             </Label>
             <div className="flex gap-2">
                 <div className="flex-1">
-                    <SearchableDropdownWithIcon
+                    <AsyncEntitySelect
+                        entity="site"
                         value={formValues.site_id || ""}
-                        onValueChange={(value) => {
-                            setValue("site_id", Number(value), { shouldValidate: true })
-                        }}
-                        options={sites.map((site: Site) => ({
-                            value: site.id,
-                            label: site.site_name || site.title || `Site ${site.id}`,
-                            ...site
-                        }))}
-                        onSearch={(search) => {
-                            setSiteSearch(search)
-                            dispatch(fetchSites({
-                                page: 1,
-                                per_page: 10,
-                                is_active: true,
-                                search: search
-                            }))
+                        onChange={(value) => {
+                            setValue("site_id", Number(value) || 0, { shouldValidate: true })
                         }}
                         placeholder="Select site"
-                        disabled={isLoading || sitesLoading}
-                        isLoading={sitesLoading}
-                        emptyMessage={siteSearch ? "No sites found" : "No sites available"}
                         searchPlaceholder="Search sites..."
-                        icon={Building}
-                        iconPosition="left"
-                        displayValue={(value, options) => {
-                            if (!value) return "Select site"
-                            const option = options.find(opt => opt.value === value)
-                            return option?.label || "Select site"
-                        }}
+                        disabled={isLoading}
+                        enabled={Boolean(isOpen)}
                     />
                 </div>
                 <Button
@@ -467,36 +447,16 @@ export function ExpenseCreateForm({
                                 <Label htmlFor="guard" className="text-sm font-medium text-gray-700 dark:text-gray-300">
                                     Officer *
                                 </Label>
-                                <SearchableDropdownWithIcon
+                                <AsyncEntitySelect
+                                    entity="guard"
                                     value={formValues.guard_id || ""}
-                                    onValueChange={(value) => {
-                                        setValue("guard_id", Number(value), { shouldValidate: true })
-                                    }}
-                                    options={guards.map((guard: Guard) => ({
-                                        value: guard.id,
-                                        label: `${guard.full_name} (${guard.guard_code})`,
-                                        ...guard
-                                    }))}
-                                    onSearch={(search) => {
-                                        setGuardSearch(search)
-                                        dispatch(fetchGuards({
-                                            page: 1,
-                                            per_page: 10,
-                                            search: search
-                                        }))
+                                    onChange={(value) => {
+                                        setValue("guard_id", Number(value) || 0, { shouldValidate: true })
                                     }}
                                     placeholder="Select guard"
-                                    disabled={isLoading || guardsLoading}
-                                    isLoading={guardsLoading}
-                                    emptyMessage={guardSearch ? "No officers found" : "No officers available"}
                                     searchPlaceholder="Search officers..."
-                                    icon={Users}
-                                    iconPosition="left"
-                                    displayValue={(value, options) => {
-                                        if (!value) return "Select officer"
-                                        const option = options.find(opt => opt.value === value)
-                                        return option?.label || "Select officer"
-                                    }}
+                                    disabled={isLoading}
+                                    enabled={Boolean(isOpen)}
                                 />
                                 {errors.guard_id && (
                                     <p className="text-sm text-red-500 mt-1">{errors.guard_id.message}</p>
@@ -546,7 +506,6 @@ export function ExpenseCreateForm({
                                         label: currency.label,
                                         symbol: currency.symbol
                                     }))}
-                                    onSearch={() => {}} // No search needed for currencies
                                     placeholder="Select currency"
                                     disabled={isLoading}
                                     emptyMessage="No currencies available"

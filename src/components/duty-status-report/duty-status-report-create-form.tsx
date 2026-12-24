@@ -28,7 +28,7 @@ import SweetAlertService, { shouldSuppressDialogClose } from "@/lib/sweetAlert"
 import { format } from "date-fns"
 import { DialogActionFooter } from "../shared/dialog-action-footer"
 import { useAppSelector } from "@/hooks/useAppSelector"
-import { SearchableDropdownWithIcon } from "../ui/searchable-dropdown-with-icon"
+import { AsyncEntitySelect } from "../ui/async-entity-select"
 import { Switch } from "@/components/ui/switch"
 import { DutyCreateForm } from "../duty/duty-create-form"
 
@@ -446,38 +446,17 @@ export function DutyStatusReportCreateForm({
             </Label>
             <div className="flex gap-2">
                 <div className="flex-1">
-                    <SearchableDropdownWithIcon
+                    <AsyncEntitySelect
+                        entity="duty"
                         value={formValues.duty_id || ""}
-                        onValueChange={(value) => {
-                            setValue("duty_id", Number(value), { shouldValidate: true })
+                        onChange={(value) => {
+                            setValue("duty_id", Number(value) || 0, { shouldValidate: true })
                         }}
-                        options={duties.map((duty: Duty) => ({
-                            value: duty.id,
-                            label: formatDutyDisplay(duty),
-                            ...duty
-                        }))}
-                        onSearch={(search) => {
-                            setDutySearch(search)
-                            dispatch(fetchDuties({
-                                page: 1,
-                                per_page: 10,
-                                is_active: true,
-                                status: "approved",
-                                search: search
-                            }))
-                        }}
+                        extraParams={{ is_active: true, status: "approved" }}
                         placeholder="Select duty"
-                        disabled={isLoading || dutiesLoading}
-                        isLoading={dutiesLoading}
-                        emptyMessage={dutySearch ? "No duties found" : "No duties available"}
                         searchPlaceholder="Search duties..."
-                        icon={Shield}
-                        iconPosition="left"
-                        displayValue={(value, options) => {
-                            if (!value) return "Select duty"
-                            const option = options.find(opt => opt.value === value)
-                            return option?.label || "Select duty"
-                        }}
+                        disabled={isLoading}
+                        enabled={Boolean(isOpen)}
                     />
                 </div>
                 <Button
@@ -528,36 +507,16 @@ export function DutyStatusReportCreateForm({
                                     <Label htmlFor="guard" className="text-sm font-medium text-gray-700 dark:text-gray-300">
                                         Officer *
                                     </Label>
-                                    <SearchableDropdownWithIcon
+                                    <AsyncEntitySelect
+                                        entity="guard"
                                         value={formValues.guard_id || ""}
-                                        onValueChange={(value) => {
-                                            setValue("guard_id", Number(value), { shouldValidate: true })
-                                        }}
-                                        options={guards.map((guard: Guard) => ({
-                                            value: guard.id,
-                                            label: formatGuardDisplay(guard),
-                                            ...guard
-                                        }))}
-                                        onSearch={(search) => {
-                                            setGuardSearch(search)
-                                            dispatch(fetchGuards({
-                                                page: 1,
-                                                per_page: 10,
-                                                search: search
-                                            }))
+                                        onChange={(value) => {
+                                            setValue("guard_id", Number(value) || 0, { shouldValidate: true })
                                         }}
                                         placeholder="Select officer"
-                                        disabled={isLoading || guardsLoading}
-                                        isLoading={guardsLoading}
-                                        emptyMessage={guardSearch ? "No officers found" : "No officers available"}
                                         searchPlaceholder="Search officers..."
-                                        icon={User}
-                                        iconPosition="left"
-                                        displayValue={(value, options) => {
-                                            if (!value) return "Select officer"
-                                            const option = options.find(opt => opt.value === value)
-                                            return option?.label || "Select officer"
-                                        }}
+                                        disabled={isLoading}
+                                        enabled={Boolean(isOpen)}
                                     />
                                     {errors.guard_id && (
                                         <p className="text-sm text-red-500 mt-1">{errors.guard_id.message}</p>

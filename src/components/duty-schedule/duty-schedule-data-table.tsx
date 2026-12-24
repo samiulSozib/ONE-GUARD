@@ -77,7 +77,7 @@ import {
 } from "@/store/slices/duty-schedule.slice";
 import { fetchSites } from "@/store/slices/siteSlice";
 import { DutySchedule, DutyScheduleParams } from "@/app/types/duty-schedule";
-import { Site } from "@/app/types/site";
+import { AsyncEntitySelect } from "@/components/ui/async-entity-select";
 
 // Components
 import { DeleteDialog } from "../shared/delete-dialog";
@@ -246,6 +246,7 @@ export function DutyScheduleDataTable({ onAddClick }: DutyScheduleDataTableProps
   const { sites } = useAppSelector((state) => state.site);
 
   const [searchTerm, setSearchTerm] = useState("");
+  const [clientFilter, setClientFilter] = useState("all");
   const [filters, setFilters] = useState<DutyScheduleParams>({
     page: 1,
     per_page: 10,
@@ -339,7 +340,7 @@ export function DutyScheduleDataTable({ onAddClick }: DutyScheduleDataTableProps
     setFilters(prev => ({
       ...prev,
       page: 1,
-      site_id: siteId === "all" ? undefined : parseInt(siteId)
+      site_id: !siteId || siteId === "all" ? undefined : parseInt(siteId)
     }));
   };
 
@@ -369,6 +370,7 @@ export function DutyScheduleDataTable({ onAddClick }: DutyScheduleDataTableProps
 
   const handleClearFilters = () => {
     setSearchTerm("");
+    setClientFilter("all");
     setFilters({
       page: 1,
       per_page: 10,
@@ -604,22 +606,27 @@ export function DutyScheduleDataTable({ onAddClick }: DutyScheduleDataTableProps
             </div>
 
             <div className="xs:col-span-1 sm:col-span-2">
-              <Select value={filters.site_id?.toString() || "all"} onValueChange={handleSiteFilter}>
-                <SelectTrigger className="w-full h-8 sm:h-9 text-xs sm:text-sm">
-                  <SelectValue placeholder="All Sites" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectLabel>Sites</SelectLabel>
-                    <SelectItem value="all">All Sites</SelectItem>
-                    {sites.map((site: Site) => (
-                      <SelectItem key={site.id} value={site.id.toString()}>
-                        {site.site_name || site.title || `Site ${site.id}`}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+              <AsyncEntitySelect
+                entity="client"
+                value={clientFilter === "all" ? "" : clientFilter}
+                onChange={(next) => {
+                  setClientFilter(next || "all");
+                  handleSiteFilter("all");
+                }}
+                allLabel="All Clients"
+                triggerClassName="h-8 sm:h-9 text-xs sm:text-sm"
+              />
+            </div>
+
+            <div className="xs:col-span-1 sm:col-span-2">
+              <AsyncEntitySelect
+                entity="site"
+                value={filters.site_id ? String(filters.site_id) : ""}
+                onChange={(next) => handleSiteFilter(next || "all")}
+                extraParams={clientFilter !== "all" ? { client_id: clientFilter } : undefined}
+                allLabel="All Sites"
+                triggerClassName="h-8 sm:h-9 text-xs sm:text-sm"
+              />
             </div>
 
             <div className="xs:col-span-1 sm:col-span-2">

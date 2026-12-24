@@ -28,6 +28,7 @@ import { DialogActionFooter } from "../shared/dialog-action-footer"
 import { Client } from "@/app/types/client"
 import { Site } from "@/app/types/site"
 import { EntityFieldWithCreate } from "../shared/entity-field-with-create"
+import { AsyncEntitySelect } from "../ui/async-entity-select"
 import { ClientCreateForm } from "@/components/clients/client-create-form"
 import { CreateSiteWithClientForm } from "@/components/clients/create-site-with-client-form"
 import { Switch } from "@/components/ui/switch"
@@ -544,34 +545,21 @@ export function ClientContractEditForm({
                                 error={validationErrors.client_id}
                                 createTitle="Create new client"
                                 onCreateClick={() => setClientCreateOpen(true)}
-                                dropdownProps={{
-                                    value: formValues.client_id?.toString() || "",
-                                    onValueChange: (value) => {
-                                        setValue("client_id", Number(value))
-                                        if (validationErrors.client_id) {
-                                            setValidationErrors(prev => ({ ...prev, client_id: "" }))
-                                        }
-                                    },
-                                    options: clients?.map((client: Client) => ({
-                                        value: client.id,
-                                        label: `${client.company_name || client.full_name} (${client.client_code})`
-                                    })) || [],
-                                    onSearch: (search) => {
-                                        setClientSearch(search)
-                                        dispatch(fetchClients({
-                                            page: 1,
-                                            per_page: 10,
-                                            search,
-                                        }))
-                                    },
-                                    placeholder: "Select client",
-                                    disabled: isLoading || clientsLoading,
-                                    isLoading: clientsLoading,
-                                    emptyMessage: clientSearch ? "No clients found" : "No clients available",
-                                    searchPlaceholder: "Search clients...",
-                                    icon: Users,
-                                    iconPosition: "left",
-                                }}
+                                dropdown={
+                                    <AsyncEntitySelect
+                                        entity="client"
+                                        value={formValues.client_id || ""}
+                                        onChange={(value) => {
+                                            setValue("client_id", Number(value) || 0)
+                                            if (validationErrors.client_id) {
+                                                setValidationErrors(prev => ({ ...prev, client_id: "" }))
+                                            }
+                                        }}
+                                        placeholder="Select client"
+                                        searchPlaceholder="Search clients..."
+                                        disabled={isLoading}
+                                    />
+                                }
                             />
 
                             <div className="space-y-2">
@@ -1015,38 +1003,25 @@ export function ClientContractEditForm({
                                                 setSiteCreateIndex(index)
                                                 setSiteCreateOpen(true)
                                             }}
-                                            dropdownProps={{
-                                                value: formValues.sites?.[index]?.site_id?.toString() || "",
-                                                onValueChange: (value) => {
-                                                    setValue(`sites.${index}.site_id`, Number(value))
-                                                    if (value) {
-                                                        setValue(`sites.${index}.site_name`, "")
-                                                        setValue(`sites.${index}.address`, "")
-                                                        setValue(`sites.${index}.latitude`, undefined)
-                                                        setValue(`sites.${index}.longitude`, undefined)
-                                                    }
-                                                },
-                                                options: sites?.map((site: Site) => ({
-                                                    value: site.id,
-                                                    label: `${site.site_name} (${site.address || 'No address'})`
-                                                })) || [],
-                                                onSearch: (search) => {
-                                                    setSiteSearch(search)
-                                                    dispatch(fetchSites({
-                                                        page: 1,
-                                                        per_page: 10,
-                                                        is_active: true,
-                                                        search,
-                                                    }))
-                                                },
-                                                placeholder: "Select existing site or create new",
-                                                disabled: isLoading || sitesLoading,
-                                                isLoading: sitesLoading,
-                                                emptyMessage: siteSearch ? "No sites found" : "No sites available",
-                                                searchPlaceholder: "Search sites...",
-                                                icon: Building,
-                                                iconPosition: "left",
-                                            }}
+                                            dropdown={
+                                                <AsyncEntitySelect
+                                                    entity="site"
+                                                    value={formValues.sites?.[index]?.site_id || ""}
+                                                    onChange={(value) => {
+                                                        setValue(`sites.${index}.site_id`, Number(value) || 0)
+                                                        if (value) {
+                                                            setValue(`sites.${index}.site_name`, "")
+                                                            setValue(`sites.${index}.address`, "")
+                                                            setValue(`sites.${index}.latitude`, undefined)
+                                                            setValue(`sites.${index}.longitude`, undefined)
+                                                        }
+                                                    }}
+                                                    extraParams={formValues.client_id ? { client_id: formValues.client_id } : undefined}
+                                                    placeholder="Select existing site or create new"
+                                                    disabled={isLoading}
+                                                    searchPlaceholder="Search sites..."
+                                                />
+                                            }
                                         />
 
                                         <div className="space-y-2">

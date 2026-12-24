@@ -32,6 +32,7 @@ import { z } from "zod";
 import SweetAlertService from "@/lib/sweetAlert";
 import { DialogActionFooter } from "../shared/dialog-action-footer";
 import { EntityFieldWithCreate } from "../shared/entity-field-with-create";
+import { AsyncEntitySelect } from "../ui/async-entity-select";
 import { CreateSiteWithClientForm } from "@/components/clients/create-site-with-client-form";
 import { SiteLocationCreateForm } from "@/components/site-location/site-location-create-form";
 import { ClientContractServiceCreateForm } from "@/components/client-contract-service/client-contract-service-create-form";
@@ -678,37 +679,24 @@ export function DutyScheduleCreateForm({
                 error={errors.site_id?.message}
                 createTitle="Create new site"
                 onCreateClick={() => setSiteCreateOpen(true)}
-                dropdownProps={{
-                  value: formValues.site_id || "",
-                  onValueChange: (value) => {
-                    const siteId = Number(value);
-                    setValue("site_id", siteId, { shouldValidate: true });
-                    setValue("site_location_id", null);
-                    setValue("client_contract_service_id", null);
-                    const next = sites.find((site: Site) => site.id === siteId);
-                    setSelectedSiteTimezone(next?.timezone || undefined);
-                  },
-                  options: sites.map((site: Site) => ({
-                    value: site.id,
-                    label: site.site_name || site.title || `Site ${site.id}`,
-                    ...site,
-                  })),
-                  onSearch: (search) => {
-                    setSiteSearch(search);
-                    dispatch(fetchSites({
-                      page: 1,
-                      per_page: 10,
-                      is_active: true,
-                      search,
-                    }));
-                  },
-                  placeholder: "Select site",
-                  disabled: isLoading,
-                  emptyMessage: siteSearch ? "No sites found" : "No sites available",
-                  searchPlaceholder: "Search sites...",
-                  icon: Building,
-                  iconPosition: "left",
-                }}
+                dropdown={
+                  <AsyncEntitySelect
+                    entity="site"
+                    value={formValues.site_id || ""}
+                    onChange={(value, item) => {
+                      const siteId = Number(value) || 0;
+                      setValue("site_id", siteId, { shouldValidate: true });
+                      setValue("site_location_id", null);
+                      setValue("client_contract_service_id", null);
+                      const timezone = item && typeof item.timezone === "string" ? item.timezone : undefined;
+                      setSelectedSiteTimezone(timezone);
+                    }}
+                    placeholder="Select site"
+                    searchPlaceholder="Search sites..."
+                    disabled={isLoading}
+                    enabled={Boolean(isOpen)}
+                  />
+                }
               />
 
               <EntityFieldWithCreate
@@ -716,39 +704,20 @@ export function DutyScheduleCreateForm({
                 createTitle="Create new location"
                 createDisabled={!formValues.site_id}
                 onCreateClick={() => setLocationCreateOpen(true)}
-                dropdownProps={{
-                  value: formValues.site_location_id || "",
-                  onValueChange: (value) => {
-                    setValue("site_location_id", Number(value), { shouldValidate: true });
-                  },
-                  options: siteLocations.map((location: SiteLocation) => ({
-                    value: location.id,
-                    label: location.title,
-                    ...location,
-                  })),
-                  onSearch: (search) => {
-                    setLocationSearch(search);
-                    if (formValues.site_id) {
-                      dispatch(fetchSiteLocations({
-                        page: 1,
-                        per_page: 10,
-                        is_active: true,
-                        search,
-                        site_id: formValues.site_id,
-                      }));
-                    }
-                  },
-                  placeholder: formValues.site_id ? "Select location" : "Select site first",
-                  disabled: isLoading || !formValues.site_id,
-                  emptyMessage: !formValues.site_id
-                    ? "Select a site first"
-                    : locationSearch
-                      ? "No locations found"
-                      : "No locations available",
-                  searchPlaceholder: "Search locations...",
-                  icon: MapPin,
-                  iconPosition: "left",
-                }}
+                dropdown={
+                  <AsyncEntitySelect
+                    entity="site_location"
+                    value={formValues.site_location_id || ""}
+                    onChange={(value) => {
+                      setValue("site_location_id", Number(value) || 0, { shouldValidate: true });
+                    }}
+                    extraParams={formValues.site_id ? { site_id: formValues.site_id, is_active: true } : undefined}
+                    placeholder={formValues.site_id ? "Select location" : "Select site first"}
+                    disabled={isLoading || !formValues.site_id}
+                    enabled={Boolean(isOpen && formValues.site_id)}
+                    searchPlaceholder="Search locations..."
+                  />
+                }
               />
             </div>
 
@@ -757,41 +726,20 @@ export function DutyScheduleCreateForm({
                 label="Contract Service (Optional)"
                 createTitle="Create contract service"
                 onCreateClick={() => setServiceCreateOpen(true)}
-                dropdownProps={{
-                  value: formValues.client_contract_service_id || "",
-                  onValueChange: (value) => {
-                    setValue("client_contract_service_id", Number(value), { shouldValidate: true });
-                  },
-                  options: clientContractServices.map((service: ClientContractService) => ({
-                    value: service.id,
-                    label:
-                      (service.company_service?.name || "") +
-                        (service.pricing_type ? ` ${service.pricing_type}` : "") +
-                        (service.billing_method?.name ? ` (${service.billing_method.name})` : "") ||
-                      `Service ${service.id}`,
-                    ...service,
-                  })),
-                  onSearch: (search) => {
-                    setServiceSearch(search);
-                    if (formValues.site_id) {
-                      dispatch(fetchClientContractServices({
-                        page: 1,
-                        per_page: 10,
-                        is_active: true,
-                        search: search.trim(),
-                        site_id: formValues.site_id,
-                      }));
-                    }
-                  },
-                  placeholder: "Select contract service",
-                  disabled: isLoading || !formValues.site_id,
-                  emptyMessage: serviceSearch
-                    ? "No contract services found for this site"
-                    : "No contract services available for this site",
-                  searchPlaceholder: "Search contract services...",
-                  icon: Package,
-                  iconPosition: "left",
-                }}
+                dropdown={
+                  <AsyncEntitySelect
+                    entity="client_contract_service"
+                    value={formValues.client_contract_service_id || ""}
+                    onChange={(value) => {
+                      setValue("client_contract_service_id", Number(value) || 0, { shouldValidate: true });
+                    }}
+                    extraParams={formValues.site_id ? { site_id: formValues.site_id, is_active: true } : undefined}
+                    placeholder="Select contract service"
+                    disabled={isLoading || !formValues.site_id}
+                    enabled={Boolean(isOpen && formValues.site_id)}
+                    searchPlaceholder="Search contract services..."
+                  />
+                }
               />
             )}
 
@@ -1062,32 +1010,19 @@ export function DutyScheduleCreateForm({
                 label="Duty Time Type (Optional)"
                 createTitle="Create duty time type"
                 onCreateClick={() => setDutyTimeTypeCreateOpen(true)}
-                dropdownProps={{
-                  value: formValues.duty_time_type_id || "",
-                  onValueChange: (value) => {
-                    setValue("duty_time_type_id", Number(value), { shouldValidate: true });
-                  },
-                  options: dutyTimeTypes.map((type: DutyTimeType) => ({
-                    value: type.id,
-                    label: type.title || `Type ${type.id}`,
-                    ...type,
-                  })),
-                  onSearch: (search) => {
-                    setDutyTimeTypeSearch(search);
-                    dispatch(fetchDutyTimeTypes({
-                      page: 1,
-                      per_page: 10,
-                      is_active: true,
-                      search,
-                    }));
-                  },
-                  placeholder: "Select duty time type",
-                  disabled: isLoading,
-                  emptyMessage: dutyTimeTypeSearch ? "No types found" : "No types available",
-                  searchPlaceholder: "Search duty time types...",
-                  icon: Clock,
-                  iconPosition: "left",
-                }}
+                dropdown={
+                  <AsyncEntitySelect
+                    entity="duty_time_type"
+                    value={formValues.duty_time_type_id || ""}
+                    onChange={(value) => {
+                      setValue("duty_time_type_id", Number(value) || 0, { shouldValidate: true });
+                    }}
+                    placeholder="Select duty time type"
+                    disabled={isLoading}
+                    enabled={Boolean(isOpen)}
+                    searchPlaceholder="Search duty time types..."
+                  />
+                }
               />
             </div>
           </div>
