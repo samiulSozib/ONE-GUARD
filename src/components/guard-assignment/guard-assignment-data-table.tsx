@@ -97,6 +97,7 @@ import { GuardAssignment, GuardAssignmentParams, GuardAssignmentStatus } from "@
 // Components
 import { DeleteDialog } from "../shared/delete-dialog";
 import { ReplaceGuardDialog } from "./replace-guard-dialog";
+import { CancelAssignmentDialog } from "./cancel-assignment-dialog";
 import SweetAlertService from "@/lib/sweetAlert";
 import { GuardAssignmentEditForm } from "./guard-assignment-edit-form";
 import Swal from 'sweetalert2';
@@ -314,6 +315,8 @@ export function GuardAssignmentDataTable({ onAddClick, onViewClick }: GuardAssig
   const [selectedAssignment, setSelectedAssignment] = useState<GuardAssignment | null>(null);
   const [replaceDialogOpen, setReplaceDialogOpen] = useState(false);
   const [assignmentToReplace, setAssignmentToReplace] = useState<GuardAssignment | null>(null);
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [assignmentToCancel, setAssignmentToCancel] = useState<GuardAssignment | null>(null);
 
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [dateFilter, setDateFilter] = useState<Date | undefined>(undefined);
@@ -724,7 +727,7 @@ export function GuardAssignmentDataTable({ onAddClick, onViewClick }: GuardAssig
     if (current === targetStatus) return false;
     // Terminal-ish states can return to active; active can close/cancel/replace
     const allowed: Record<string, GuardAssignmentStatus[]> = {
-      active: ['completed', 'cancelled', 'replaced'],
+      active: ['completed', 'replaced'],
       completed: ['active'],
       cancelled: ['active'],
       replaced: ['active'],
@@ -1360,13 +1363,28 @@ export function GuardAssignmentDataTable({ onAddClick, onViewClick }: GuardAssig
                                 Edit assignment
                               </DropdownMenuItem>
 
-                              <DropdownMenuItem
-                                onClick={(e) => handleReplace(e, assignment)}
-                                className="hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg cursor-pointer text-blue-600 hover:text-blue-700 text-xs sm:text-sm"
-                              >
-                                <RefreshCw className="mr-2 h-3 w-3 sm:h-4 sm:w-4" />
-                                Replace Guard
-                              </DropdownMenuItem>
+                              {currentStatus === "active" ? (
+                                <DropdownMenuItem
+                                  onClick={(e) => handleReplace(e, assignment)}
+                                  className="hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg cursor-pointer text-blue-600 hover:text-blue-700 text-xs sm:text-sm"
+                                >
+                                  <RefreshCw className="mr-2 h-3 w-3 sm:h-4 sm:w-4" />
+                                  Replace Guard
+                                </DropdownMenuItem>
+                              ) : null}
+
+                              {currentStatus === "active" ? (
+                                <DropdownMenuItem
+                                  onClick={() => {
+                                    setAssignmentToCancel(assignment);
+                                    setCancelDialogOpen(true);
+                                  }}
+                                  className="hover:bg-orange-50 dark:hover:bg-orange-900/20 rounded-lg cursor-pointer text-orange-600 text-xs sm:text-sm"
+                                >
+                                  <Ban className="mr-2 h-3 w-3 sm:h-4 sm:w-4" />
+                                  Cancel assignment
+                                </DropdownMenuItem>
+                              ) : null}
 
                               <DropdownMenuSeparator />
 
@@ -1444,6 +1462,18 @@ export function GuardAssignmentDataTable({ onAddClick, onViewClick }: GuardAssig
         onConfirm={handleConfirmDelete}
         title="Delete Assignment"
         description={`Are you sure you want to delete this assignment? This action cannot be undone.`}
+      />
+
+      <CancelAssignmentDialog
+        assignment={assignmentToCancel}
+        open={cancelDialogOpen}
+        onOpenChange={(open) => {
+          setCancelDialogOpen(open);
+          if (!open) setAssignmentToCancel(null);
+        }}
+        onSuccess={() => {
+          dispatch(fetchAssignments(buildAssignmentFetchParams()));
+        }}
       />
 
       {/* Replace Guard Dialog */}

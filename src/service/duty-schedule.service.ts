@@ -66,4 +66,110 @@ export const dutyScheduleService = {
         `/admin/duty-schedules/${id}`
       )
     ),
+
+  previewChange: (
+    id: number,
+    data: {
+      action: string;
+      date?: string;
+      from_date?: string;
+      to_date?: string;
+      effective_date?: string;
+      until_date?: string;
+      site_wide?: boolean;
+      cancel_assignments?: boolean;
+      assign_from_plan?: boolean;
+      regenerate?: boolean;
+    }
+  ) =>
+    handleApiResponse(
+      api.post<ApiResponse<{
+        item: {
+          will_change: { id: number; title: string; duty_date: string }[];
+          locked: { id: number; title: string; duty_date: string }[];
+          standing_schedule_changes: boolean;
+        };
+      }>>(`/admin/duty-schedules/${id}/change-preview`, data)
+    ),
+
+  cancelDate: (id: number, data: { date: string; site_wide?: boolean; cancel_assignments?: boolean }) =>
+    handleApiResponse(
+      api.post<ApiResponse<{ item: unknown; message: string }>>(
+        `/admin/duty-schedules/${id}/cancel-date`,
+        data
+      )
+    ),
+
+  restoreDate: (id: number, data: { date: string; site_wide?: boolean; assign_from_plan?: boolean }) =>
+    handleApiResponse(
+      api.post<ApiResponse<{ item: unknown; message: string }>>(
+        `/admin/duty-schedules/${id}/restore-date`,
+        data
+      )
+    ),
+
+  disable: (id: number, data: { site_wide?: boolean }) =>
+    handleApiResponse(
+      api.post<ApiResponse<{ item: unknown; message: string }>>(
+        `/admin/duty-schedules/${id}/disable`,
+        data
+      )
+    ),
+
+  addDate: (id: number, data: { date: string; site_wide?: boolean }) =>
+    handleApiResponse(
+      api.post<ApiResponse<{ item: unknown; message: string }>>(
+        `/admin/duty-schedules/${id}/add-date`,
+        data
+      )
+    ),
+
+  moveDate: (
+    id: number,
+    data: { from_date: string; to_date: string; site_wide?: boolean }
+  ) =>
+    handleApiResponse(
+      api.post<ApiResponse<{ item: unknown; message: string }>>(
+        `/admin/duty-schedules/${id}/move-date`,
+        data
+      )
+    ),
+
+  cancelUnstarted: (
+    id: number,
+    data: { effective_date: string; until_date?: string; site_wide?: boolean; cancel_assignments?: boolean }
+  ) =>
+    handleApiResponse(
+      api.post<ApiResponse<{ item: unknown; message: string }>>(
+        `/admin/duty-schedules/${id}/cancel-unstarted`,
+        data
+      )
+    ),
+
+  pause: (
+    id: number,
+    data: { effective_date: string; until_date?: string; site_wide?: boolean; cancel_assignments?: boolean }
+  ) =>
+    handleApiResponse(
+      api.post<ApiResponse<{ item: unknown; message: string }>>(
+        `/admin/duty-schedules/${id}/pause`,
+        data
+      )
+    ),
+
+  resume: (id: number, data: { site_wide?: boolean; regenerate?: boolean }) =>
+    handleApiResponse(
+      api.post<ApiResponse<{ item: unknown; message: string }>>(
+        `/admin/duty-schedules/${id}/resume`,
+        data
+      )
+    ),
+
+  stop: (id: number, data: { effective_date: string; site_wide?: boolean; cancel_assignments?: boolean }) =>
+    handleApiResponse(
+      api.post<ApiResponse<{ item: unknown; message: string }>>(
+        `/admin/duty-schedules/${id}/stop`,
+        data
+      )
+    ),
 };

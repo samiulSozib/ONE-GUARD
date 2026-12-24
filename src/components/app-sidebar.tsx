@@ -208,6 +208,12 @@ const navGroups: NavGroup[] = [
         permissions: ["operations.view", "operations.manage"],
       },
       {
+        title: "Shift Change Requests",
+        url: "/shift-change-requests",
+        icon: ClipboardList,
+        permissions: ["operations.view", "operations.manage"],
+      },
+      {
         title: "Scheduling Settings",
         url: "/scheduling-settings",
         icon: Settings,

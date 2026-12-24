@@ -564,6 +564,9 @@ export interface UpdateAssignmentPlanDto {
    * Legacy frontend compatibility.
    */
   guard_id?: number;
+
+  apply_scope?: 'future' | 'plan_only';
+  effective_date?: string;
 }
 
 // ============================================

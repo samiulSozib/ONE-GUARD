@@ -88,6 +88,23 @@ export interface DutyAssignmentSummary {
   guard?: DutyAssignmentGuard | null;
 }
 
+export type DutyEditScope = "this_duty" | "this_and_future";
+
+export interface UpdateDutyDto extends Partial<Duty> {
+  apply_scope?: DutyEditScope;
+  effective_date?: string;
+}
+
+export interface TwelveHourFallbackDto {
+  site_id: number;
+  duty_date: string;
+  first_guard_id: number;
+  second_guard_id: number;
+  duty_ids?: number[];
+  start_time?: string;
+  mid_time?: string;
+}
+
 export interface DutyParams {
   page?: number;
   per_page?: number;

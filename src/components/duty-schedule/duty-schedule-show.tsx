@@ -358,6 +358,13 @@ export function DutyScheduleShow({
               <p className="text-lg font-semibold text-gray-900 dark:text-white">
                 {item.guards_required}
               </p>
+              {item.weekday_guards_required && Object.keys(item.weekday_guards_required).length > 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  Weekday headcount: {Object.entries(item.weekday_guards_required)
+                    .map(([day, count]) => `${["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][Number(day)] || day} ${count}`)
+                    .join(", ")}
+                </p>
+              ) : null}
             </div>
 
             <div className="space-y-2 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">

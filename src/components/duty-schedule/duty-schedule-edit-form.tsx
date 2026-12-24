@@ -48,6 +48,10 @@ import { SiteLocationCreateForm } from "@/components/site-location/site-location
 import { ClientContractServiceCreateForm } from "@/components/client-contract-service/client-contract-service-create-form";
 import { DutyTimeTypeCreateForm } from "@/components/duty-time-type/duty-time-type-create-form";
 import { FloatingLabelInput } from "../ui/floating-input";
+import { EditScopeFields } from "../shared/edit-scope-fields";
+import { ChangePreviewPanel } from "../shared/change-preview-panel";
+import { dutyScheduleService } from "@/service/duty-schedule.service";
+import { format } from "date-fns";
 import { FloatingLabelTextarea } from "../ui/floating-textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
@@ -273,6 +277,21 @@ export function DutyScheduleEditForm({
   const [locationCreateOpen, setLocationCreateOpen] = useState(false);
   const [serviceCreateOpen, setServiceCreateOpen] = useState(false);
   const [dutyTimeTypeCreateOpen, setDutyTimeTypeCreateOpen] = useState(false);
+  const [effectiveDate, setEffectiveDate] = useState(format(new Date(), "yyyy-MM-dd"));
+  const [weekdayGuards, setWeekdayGuards] = useState<Record<string, string>>({
+    "1": "",
+    "2": "",
+    "3": "",
+    "4": "",
+    "5": "",
+    "6": "",
+    "7": "",
+  });
+  const [changePreview, setChangePreview] = useState<{
+    will_change: { id: number; title: string; duty_date: string }[];
+    locked: { id: number; title: string; duty_date: string }[];
+    standing_schedule_changes: boolean;
+  } | null>(null);
 
   // Redux states
   const { sites } = useAppSelector((state) => state.site);
@@ -329,6 +348,20 @@ export function DutyScheduleEditForm({
   const isPatrolMode = formValues.service_mode === 'patrol_visits';
 
   // Load data when dialog opens
+  useEffect(() => {
+    if (!isOpen || !item?.id) {
+      setChangePreview(null);
+      return;
+    }
+
+    dutyScheduleService.previewChange(item.id, {
+      action: "rewrite",
+      effective_date: effectiveDate,
+    })
+      .then((result) => setChangePreview(result.item))
+      .catch(() => setChangePreview(null));
+  }, [isOpen, item?.id, effectiveDate]);
+
   useEffect(() => {
     if (isOpen && item?.id) {
       loadItem();
@@ -443,6 +476,15 @@ export function DutyScheduleEditForm({
           is_active: data.is_active !== undefined ? data.is_active : true,
           notes: data.notes || "",
         });
+        setWeekdayGuards({
+          "1": data.weekday_guards_required?.["1"] ? String(data.weekday_guards_required["1"]) : "",
+          "2": data.weekday_guards_required?.["2"] ? String(data.weekday_guards_required["2"]) : "",
+          "3": data.weekday_guards_required?.["3"] ? String(data.weekday_guards_required["3"]) : "",
+          "4": data.weekday_guards_required?.["4"] ? String(data.weekday_guards_required["4"]) : "",
+          "5": data.weekday_guards_required?.["5"] ? String(data.weekday_guards_required["5"]) : "",
+          "6": data.weekday_guards_required?.["6"] ? String(data.weekday_guards_required["6"]) : "",
+          "7": data.weekday_guards_required?.["7"] ? String(data.weekday_guards_required["7"]) : "",
+        });
       }
     } catch (error) {
       console.error("Failed to load schedule:", error);
@@ -488,6 +530,11 @@ export function DutyScheduleEditForm({
         start_time: data.start_time,
         end_time: data.end_time,
         guards_required: data.guards_required,
+        weekday_guards_required: Object.fromEntries(
+          Object.entries(weekdayGuards)
+            .filter(([, value]) => value !== "")
+            .map(([day, value]) => [day, Number(value)])
+        ),
         required_hours: data.required_hours || 0,
         guard_pay_basis: data.guard_pay_basis || null,
         guard_pay_rate:
@@ -498,6 +545,8 @@ export function DutyScheduleEditForm({
         status: data.status,
         is_active: data.is_active,
         notes: data.notes?.trim() || null,
+        apply_scope: 'future',
+        effective_date: effectiveDate,
       };
 
       const result = await dispatch(updateDutySchedule({
@@ -982,6 +1031,41 @@ export function DutyScheduleEditForm({
                 </div>
               </div>
 
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">Weekday headcount (optional)</Label>
+                <p className="text-xs text-muted-foreground">
+                  Leave a day blank to use the default guards required. Example: 2 on weekdays, 1 on weekends.
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+                  {[
+                    ["1", "Mon"],
+                    ["2", "Tue"],
+                    ["3", "Wed"],
+                    ["4", "Thu"],
+                    ["5", "Fri"],
+                    ["6", "Sat"],
+                    ["7", "Sun"],
+                  ].map(([day, label]) => (
+                    <div key={day} className="space-y-1">
+                      <Label className="text-xs">{label}</Label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={weekdayGuards[day]}
+                        onChange={(event) =>
+                          setWeekdayGuards((previous) => ({
+                            ...previous,
+                            [day]: event.target.value,
+                          }))
+                        }
+                        className="flex h-9 w-full rounded-md border px-2 text-sm"
+                        disabled={isLoading || isFetching}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div className="space-y-2">
                   <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -1104,11 +1188,29 @@ export function DutyScheduleEditForm({
                   <SelectContent>
                     <SelectItem value="active">Active</SelectItem>
                     <SelectItem value="inactive">Inactive</SelectItem>
+                    <SelectItem value="paused">Paused</SelectItem>
+                    <SelectItem value="cancelled">Cancelled</SelectItem>
                     <SelectItem value="draft">Draft</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
+
+            <EditScopeFields
+              scope="this_and_future"
+              onScopeChange={() => undefined}
+              effectiveDate={effectiveDate}
+              onEffectiveDateChange={setEffectiveDate}
+              showThisShiftOption={false}
+              disabled={isLoading || isFetching}
+            />
+
+            <ChangePreviewPanel
+              willChange={changePreview?.will_change || []}
+              locked={changePreview?.locked || []}
+              standingScheduleChanges={changePreview?.standing_schedule_changes ?? true}
+              hint="Notes saved here copy onto unstarted future shifts. Site access codes and parking instructions stay on the site record."
+            />
 
             {/* Footer Actions */}
             <DialogActionFooter

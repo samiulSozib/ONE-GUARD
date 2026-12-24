@@ -262,6 +262,15 @@ export function DutyScheduleCreateForm({
   const [locationCreateOpen, setLocationCreateOpen] = useState(false);
   const [serviceCreateOpen, setServiceCreateOpen] = useState(false);
   const [dutyTimeTypeCreateOpen, setDutyTimeTypeCreateOpen] = useState(false);
+  const [weekdayGuards, setWeekdayGuards] = useState<Record<string, string>>({
+    "1": "",
+    "2": "",
+    "3": "",
+    "4": "",
+    "5": "",
+    "6": "",
+    "7": "",
+  });
 
   // Redux states
   const { sites } = useAppSelector((state) => state.site);
@@ -447,6 +456,11 @@ export function DutyScheduleCreateForm({
         start_time: data.start_time,
         end_time: data.end_time,
         guards_required: data.guards_required,
+        weekday_guards_required: Object.fromEntries(
+          Object.entries(weekdayGuards)
+            .filter(([, value]) => value !== "")
+            .map(([day, value]) => [day, Number(value)])
+        ),
         required_hours: data.required_hours || 0,
         guard_pay_basis: data.guard_pay_basis || null,
         guard_pay_rate:
@@ -945,6 +959,41 @@ export function DutyScheduleCreateForm({
                 {isPatrolMode && (
                   <p className="text-xs text-gray-500">Total time for all visits combined</p>
                 )}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">Weekday headcount (optional)</Label>
+              <p className="text-xs text-muted-foreground">
+                Leave a day blank to use the default guards required. Example: 2 on weekdays, 1 on weekends.
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+                {[
+                  ["1", "Mon"],
+                  ["2", "Tue"],
+                  ["3", "Wed"],
+                  ["4", "Thu"],
+                  ["5", "Fri"],
+                  ["6", "Sat"],
+                  ["7", "Sun"],
+                ].map(([day, label]) => (
+                  <div key={day} className="space-y-1">
+                    <Label className="text-xs">{label}</Label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={weekdayGuards[day]}
+                      onChange={(event) =>
+                        setWeekdayGuards((previous) => ({
+                          ...previous,
+                          [day]: event.target.value,
+                        }))
+                      }
+                      className="flex h-9 w-full rounded-md border px-2 text-sm"
+                      disabled={isLoading}
+                    />
+                  </div>
+                ))}
               </div>
             </div>
 

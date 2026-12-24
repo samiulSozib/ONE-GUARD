@@ -37,6 +37,10 @@ import { DutyTimeType } from "@/app/types/dutyTimeType"
 import { AsyncEntitySelect } from "../ui/async-entity-select"
 import { CustomTimePicker } from "../ui/custom-time-picker"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select"
+import { EditScopeFields, DutyEditScope } from "../shared/edit-scope-fields"
+import { ChangePreviewPanel } from "../shared/change-preview-panel"
+import { dutyScheduleService } from "@/service/duty-schedule.service"
+import { dutyService } from "@/service/duty.service"
 
 interface DutyEditFormProps {
     trigger: ReactNode
@@ -206,6 +210,13 @@ export function DutyEditForm({
 
     // Selected site timezone state
     const [selectedSiteTimezone, setSelectedSiteTimezone] = useState<string | undefined>(undefined)
+    const [applyScope, setApplyScope] = useState<DutyEditScope>("this_duty")
+    const [effectiveDate, setEffectiveDate] = useState("")
+    const [changePreview, setChangePreview] = useState<{
+        will_change: { id: number; title: string; duty_date: string | null }[]
+        locked: { id: number; title: string; duty_date: string | null }[]
+        standing_schedule_changes: boolean
+    } | null>(null)
 
     const {
         register,
@@ -266,6 +277,36 @@ export function DutyEditForm({
             loadDuty()
         }
     }, [isOpen, duty?.id])
+
+    useEffect(() => {
+        if (!isOpen || !duty?.id) {
+            setChangePreview(null)
+            return
+        }
+
+        const loadPreview = async () => {
+            try {
+                if (applyScope === "this_and_future" && duty.duty_schedule_id) {
+                    const result = await dutyScheduleService.previewChange(duty.duty_schedule_id, {
+                        action: "rewrite",
+                        effective_date: effectiveDate || (duty.duty_date ? String(duty.duty_date).slice(0, 10) : undefined),
+                    })
+                    setChangePreview(result.item)
+                    return
+                }
+
+                const result = await dutyService.previewCancel(duty.id)
+                setChangePreview({
+                    ...result.item,
+                    standing_schedule_changes: false,
+                })
+            } catch {
+                setChangePreview(null)
+            }
+        }
+
+        loadPreview()
+    }, [isOpen, duty?.id, duty?.duty_schedule_id, duty?.duty_date, applyScope, effectiveDate])
 
     // Fetch dropdown data when needed
     useEffect(() => {
@@ -341,6 +382,9 @@ export function DutyEditForm({
                     setSiteSearch(selectedSite.site_name || "")
                 }
 
+                setApplyScope("this_duty")
+                setEffectiveDate(data.duty_date ? String(data.duty_date).slice(0, 10) : "")
+
                 reset({
                     title: data.title || "",
                     site_id: data.site?.id || undefined,
@@ -402,7 +446,7 @@ export function DutyEditForm({
         try {
             const serviceMode = data.service_mode || 'continuous_shift'
 
-            const submitData: Partial<Duty> = {
+            const submitData: Partial<Duty> & { apply_scope?: DutyEditScope; effective_date?: string } = {
                 title: data.title.trim(),
                 site_id: data.site_id,
                 site_location_id: data.site_location_id,
@@ -417,7 +461,9 @@ export function DutyEditForm({
                 required_hours: data.required_hours,
                 mandatory_check_in_time: data.mandatory_check_in_time,
                 notes: data.notes?.trim() || null,
-                status: data.status
+                status: data.status,
+                apply_scope: duty.duty_schedule_id ? applyScope : "this_duty",
+                effective_date: effectiveDate || undefined,
             }
 
             const result = await dispatch(updateDuty({
@@ -886,6 +932,27 @@ export function DutyEditForm({
                                 </div>
                             </div>
                         </div>
+
+                        {duty.duty_schedule_id ? (
+                            <EditScopeFields
+                                scope={applyScope}
+                                onScopeChange={setApplyScope}
+                                effectiveDate={effectiveDate}
+                                onEffectiveDateChange={setEffectiveDate}
+                                disabled={isLoading || isFetching}
+                            />
+                        ) : null}
+
+                        <ChangePreviewPanel
+                            willChange={changePreview?.will_change || []}
+                            locked={changePreview?.locked || []}
+                            standingScheduleChanges={applyScope === "this_and_future"}
+                            hint={
+                                applyScope === "this_and_future"
+                                    ? "Notes for every future shift copy from the schedule onto unstarted future shifts."
+                                    : "This shift only. Site access codes and parking stay on the site record."
+                            }
+                        />
 
                         {/* Notes Section */}
                         <div className="mb-4 sm:mb-6">

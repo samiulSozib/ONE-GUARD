@@ -73,7 +73,6 @@ import { useAppSelector } from "@/hooks/useAppSelector";
 import {
   fetchDutySchedules,
   deleteDutySchedule,
-  toggleDutyScheduleStatus,
 } from "@/store/slices/duty-schedule.slice";
 import { fetchSites } from "@/store/slices/siteSlice";
 import { DutySchedule, DutyScheduleParams } from "@/app/types/duty-schedule";
@@ -84,6 +83,10 @@ import { DeleteDialog } from "../shared/delete-dialog";
 import SweetAlertService from "@/lib/sweetAlert";
 import { DutyScheduleShow } from '@/components/duty-schedule/duty-schedule-show';
 import { DutyScheduleEditForm } from '@/components/duty-schedule/duty-schedule-edit-form';
+import {
+  ScheduleChangeAction,
+  ScheduleChangeDialog,
+} from '@/components/duty-schedule/schedule-change-dialog';
 
 // Schedule type labels
 const scheduleTypeLabels: Record<string, string> = {
@@ -261,6 +264,15 @@ export function DutyScheduleDataTable({ onAddClick }: DutyScheduleDataTableProps
   const [selectedItem, setSelectedItem] = useState<DutySchedule | null>(null);
   const [showDialogOpen, setShowDialogOpen] = useState(false);
   const [itemToShow, setItemToShow] = useState<number | null>(null);
+  const [changeSchedule, setChangeSchedule] = useState<DutySchedule | null>(null);
+  const [changeAction, setChangeAction] = useState<ScheduleChangeAction | null>(null);
+  const [changeDialogOpen, setChangeDialogOpen] = useState(false);
+
+  const openChangeAction = (item: DutySchedule, action: ScheduleChangeAction) => {
+    setChangeSchedule(item);
+    setChangeAction(action);
+    setChangeDialogOpen(true);
+  };
 
   // Current user timezone
   const currentUserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -435,28 +447,6 @@ export function DutyScheduleDataTable({ onAddClick }: DutyScheduleDataTableProps
           'There was an error deleting the schedule. Please try again.'
         );
       }
-    }
-  };
-
-  const handleToggleStatus = async (item: DutySchedule) => {
-    try {
-      const newStatus = !item.is_active;
-      await dispatch(toggleDutyScheduleStatus({
-        id: item.id,
-        isActive: newStatus
-      })).unwrap();
-
-      SweetAlertService.success(
-        'Status Updated',
-        `Schedule has been ${newStatus ? 'activated' : 'deactivated'}.`
-      );
-
-      dispatch(fetchDutySchedules(buildScheduleFetchParams()));
-    } catch (error) {
-      SweetAlertService.error(
-        'Update Failed',
-        'Failed to update schedule status. Please try again.'
-      );
     }
   };
 
@@ -675,6 +665,7 @@ export function DutyScheduleDataTable({ onAddClick }: DutyScheduleDataTableProps
                     <SelectItem value="all">Open</SelectItem>
                     <SelectItem value="active">Active</SelectItem>
                     <SelectItem value="inactive">Inactive</SelectItem>
+                    <SelectItem value="paused">Paused</SelectItem>
                     <SelectItem value="draft">Draft</SelectItem>
                     <SelectItem value="completed">Completed</SelectItem>
                     <SelectItem value="cancelled">Cancelled</SelectItem>
@@ -983,21 +974,42 @@ export function DutyScheduleDataTable({ onAddClick }: DutyScheduleDataTableProps
                               </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => handleEdit(item)} className="hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-lg cursor-pointer text-xs sm:text-sm">
                                 <Pencil className="mr-2 h-3 w-3 sm:h-4 sm:w-4 text-amber-500" />
-                                Edit
+                                Change from date
                               </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => handleToggleStatus(item)} className="hover:bg-emerald-50 dark:hover:bg-emerald-900/20 rounded-lg cursor-pointer text-xs sm:text-sm">
-                                {item.is_active ? (
-                                  <>
+                              <DropdownMenuItem onClick={() => openChangeAction(item, "cancel_day")} className="cursor-pointer text-xs sm:text-sm">
+                                Cancel one day
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => openChangeAction(item, "restore_day")} className="cursor-pointer text-xs sm:text-sm">
+                                Restore cancelled day
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => openChangeAction(item, "extra_day")} className="cursor-pointer text-xs sm:text-sm">
+                                Add extra day
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => openChangeAction(item, "move_day")} className="cursor-pointer text-xs sm:text-sm">
+                                Move day
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => openChangeAction(item, "cancel_unstarted")} className="cursor-pointer text-xs sm:text-sm">
+                                Cancel unstarted shifts
+                              </DropdownMenuItem>
+                              {item.is_active ? (
+                                <>
+                                  <DropdownMenuItem onClick={() => openChangeAction(item, "pause")} className="cursor-pointer text-xs sm:text-sm">
                                     <XCircle className="mr-2 h-3 w-3 sm:h-4 sm:w-4 text-rose-500" />
-                                    Deactivate
-                                  </>
-                                ) : (
-                                  <>
-                                    <CheckCircle className="mr-2 h-3 w-3 sm:h-4 sm:w-4 text-emerald-500" />
-                                    Activate
-                                  </>
-                                )}
-                              </DropdownMenuItem>
+                                    Pause
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => openChangeAction(item, "disable")} className="cursor-pointer text-xs sm:text-sm">
+                                    Disable generation
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => openChangeAction(item, "stop")} className="cursor-pointer text-xs sm:text-sm">
+                                    Stop
+                                  </DropdownMenuItem>
+                                </>
+                              ) : (
+                                <DropdownMenuItem onClick={() => openChangeAction(item, "resume")} className="cursor-pointer text-xs sm:text-sm">
+                                  <CheckCircle className="mr-2 h-3 w-3 sm:h-4 sm:w-4 text-emerald-500" />
+                                  Resume
+                                </DropdownMenuItem>
+                              )}
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
                                 onClick={() => handleDeleteClick(item)}
@@ -1071,6 +1083,22 @@ export function DutyScheduleDataTable({ onAddClick }: DutyScheduleDataTableProps
           onOpenChange={setShowDialogOpen}
         />
       )}
+
+      <ScheduleChangeDialog
+        schedule={changeSchedule}
+        action={changeAction}
+        open={changeDialogOpen}
+        onOpenChange={(open) => {
+          setChangeDialogOpen(open);
+          if (!open) {
+            setChangeSchedule(null);
+            setChangeAction(null);
+          }
+        }}
+        onSuccess={() => {
+          dispatch(fetchDutySchedules(buildScheduleFetchParams()));
+        }}
+      />
 
       {selectedItem && (
         <DutyScheduleEditForm

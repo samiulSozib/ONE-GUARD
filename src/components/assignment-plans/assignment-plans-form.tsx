@@ -41,6 +41,7 @@ import {
 } from "@/store/slices/schedulingSlice";
 
 import { format } from "date-fns";
+import { EditScopeFields } from "../shared/edit-scope-fields";
 
 import {
   CalendarIcon,
@@ -215,6 +216,10 @@ export function AssignmentPlansForm({
 
   const [isFetching, setIsFetching] =
     useState(false);
+
+  const [effectiveDate, setEffectiveDate] = useState(
+    format(new Date(), "yyyy-MM-dd")
+  );
 
   const [formData, setFormData] = useState({
     duty_schedule_id: "",
@@ -823,6 +828,16 @@ export function AssignmentPlansForm({
 
       guards:
         normalizedGuards,
+
+      apply_scope:
+        isEditMode
+          ? "future" as const
+          : undefined,
+
+      effective_date:
+        isEditMode
+          ? effectiveDate
+          : undefined,
     };
 
     try {
@@ -2216,6 +2231,17 @@ export function AssignmentPlansForm({
                 </div>
               </div>
             </div>
+
+            {isEditMode ? (
+              <EditScopeFields
+                scope="this_and_future"
+                onScopeChange={() => undefined}
+                effectiveDate={effectiveDate}
+                onEffectiveDateChange={setEffectiveDate}
+                showThisShiftOption={false}
+                disabled={isSaving}
+              />
+            ) : null}
 
             {/* ======================================
                 FOOTER

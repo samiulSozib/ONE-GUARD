@@ -40,6 +40,7 @@ import {
   ChevronUp,
   Filter,
   UserPlus,
+  TimerReset,
 } from "lucide-react";
 import {
   Card,
@@ -89,7 +90,6 @@ import {
   fetchDuties,
   deleteDuty,
   updateDutyWorkflowStatus,
-  setDutyActive,
 } from "@/store/slices/dutySlice";
 import {
   Duty,
@@ -106,6 +106,8 @@ import { AsyncEntitySelect } from "@/components/ui/async-entity-select";
 import { DeleteDialog } from "../shared/delete-dialog";
 import SweetAlertService from "@/lib/sweetAlert";
 import { DutyEditForm } from "./duty-edit-form";
+import { TwelveHourFallbackDialog } from "./twelve-hour-fallback-dialog";
+import { CancelShiftDialog, ShiftAction } from "./cancel-shift-dialog";
 import Swal from 'sweetalert2';
 
 // Timezone list from your app
@@ -364,6 +366,11 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
   const [timingFilter, setTimingFilter] = useState("all");
   const [assignDialogOpen, setAssignDialogOpen] = useState(false);
   const [assignDutyId, setAssignDutyId] = useState<number | undefined>(undefined);
+  const [fallbackDialogOpen, setFallbackDialogOpen] = useState(false);
+  const [fallbackDuty, setFallbackDuty] = useState<Duty | null>(null);
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [cancelDuty, setCancelDuty] = useState<Duty | null>(null);
+  const [shiftAction, setShiftAction] = useState<ShiftAction>("cancel");
 
   // Mobile filter collapse state
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -654,31 +661,6 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
         refreshList();
       } catch (error) {
         await SweetAlertService.error('Update Failed', 'There was an error updating the duty status.');
-      }
-    }
-  };
-
-  const handleDutyActiveToggle = async (e: React.MouseEvent, duty: Duty, is_active: boolean) => {
-    e.stopPropagation();
-    const label = is_active ? 'Enable' : 'Disable';
-    const result = await Swal.fire({
-      title: `${label} Duty?`,
-      text: `Are you sure you want to ${label.toLowerCase()} "${duty.title}"?`,
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonColor: is_active ? '#10b981' : '#f97316',
-      cancelButtonColor: '#6b7280',
-      confirmButtonText: `Yes, ${label.toLowerCase()}`,
-      cancelButtonText: 'Cancel',
-      reverseButtons: true,
-    });
-    if (result.isConfirmed) {
-      try {
-        await dispatch(setDutyActive({ id: duty.id, is_active })).unwrap();
-        await SweetAlertService.success('Updated', `"${duty.title}" is now ${is_active ? 'active' : 'inactive'}.`, { timer: 2000 });
-        refreshList();
-      } catch (error) {
-        await SweetAlertService.error('Update Failed', 'Could not update duty active flag.');
       }
     }
   };
@@ -1677,7 +1659,9 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
                           >
                             {duty.source_type === 'scheduled' ? 'Scheduled' :
                              duty.source_type === 'one_time' ? 'One Time' :
-                             duty.source_type === 'exception' ? 'Exception' : 'Manual'}
+                             duty.source_type === 'exception'
+                               ? (Number(duty.required_hours) === 12 ? '12-hour fallback' : 'Exception')
+                               : 'Manual'}
                           </Badge>
                         </TableCell>
 
@@ -1693,11 +1677,18 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
 
                         {/* Duty Status */}
                         <TableCell className="hidden md:table-cell py-2 sm:py-3 px-1 sm:px-2">
-                          <Badge
-                            className={`${dutyStatusColors[duty.status] || 'bg-gray-100 text-gray-800'} border px-1.5 sm:px-3 py-0.5 sm:py-1 font-medium text-[8px] sm:text-xs`}
-                          >
-                            {getStatusDisplay(duty.status)}
-                          </Badge>
+                          <div className="flex flex-col gap-1">
+                            <Badge
+                              className={`${dutyStatusColors[duty.status] || 'bg-gray-100 text-gray-800'} border px-1.5 sm:px-3 py-0.5 sm:py-1 font-medium text-[8px] sm:text-xs`}
+                            >
+                              {getStatusDisplay(duty.status)}
+                            </Badge>
+                            {!duty.is_active ? (
+                              <Badge variant="outline" className="bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-200 border-0 text-[8px] xs:text-[10px] px-1.5 sm:px-2 py-0">
+                                Inactive
+                              </Badge>
+                            ) : null}
+                          </div>
                         </TableCell>
 
                         {/* Actions */}
@@ -1715,12 +1706,50 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
                               </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => handleEdit(duty)} className="hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-lg cursor-pointer text-xs sm:text-sm">
                                 <Pencil className="mr-2 h-3 w-3 sm:h-4 sm:w-4 text-amber-500" />
-                                Edit duty
+                                Change this shift
                               </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => openAssignDialog(duty)} className="hover:bg-emerald-50 dark:hover:bg-emerald-900/20 rounded-lg cursor-pointer text-xs sm:text-sm">
-                                <UserPlus className="mr-2 h-3 w-3 sm:h-4 sm:w-4 text-emerald-500" />
-                                Assign guard
-                              </DropdownMenuItem>
+                              {duty.is_active ? (
+                                <>
+                                  <DropdownMenuItem
+                                    onClick={() => {
+                                      setCancelDuty(duty);
+                                      setShiftAction("cancel");
+                                      setCancelDialogOpen(true);
+                                    }}
+                                    className="hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg cursor-pointer text-xs sm:text-sm"
+                                  >
+                                    <XCircle className="mr-2 h-3 w-3 sm:h-4 sm:w-4 text-rose-500" />
+                                    Cancel this shift
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => {
+                                      setCancelDuty(duty);
+                                      setShiftAction("unassign");
+                                      setCancelDialogOpen(true);
+                                    }}
+                                    className="cursor-pointer text-xs sm:text-sm"
+                                  >
+                                    <Users className="mr-2 h-3 w-3 sm:h-4 sm:w-4 text-orange-500" />
+                                    Unassign officers
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => openAssignDialog(duty)} className="hover:bg-emerald-50 dark:hover:bg-emerald-900/20 rounded-lg cursor-pointer text-xs sm:text-sm">
+                                    <UserPlus className="mr-2 h-3 w-3 sm:h-4 sm:w-4 text-emerald-500" />
+                                    Assign guard
+                                  </DropdownMenuItem>
+                                  {duty.source_type !== 'exception' && duty.duty_schedule_id ? (
+                                    <DropdownMenuItem
+                                      onClick={() => {
+                                        setFallbackDuty(duty);
+                                        setFallbackDialogOpen(true);
+                                      }}
+                                      className="hover:bg-orange-50 dark:hover:bg-orange-900/20 rounded-lg cursor-pointer text-xs sm:text-sm"
+                                    >
+                                      <TimerReset className="mr-2 h-3 w-3 sm:h-4 sm:w-4 text-orange-500" />
+                                      Cover day with 12-hour shifts
+                                    </DropdownMenuItem>
+                                  ) : null}
+                                </>
+                              ) : null}
 
                               {(duty.assignments?.[0]?.guard_id || duty.assignments?.[0]?.guard?.id) && (
                                 <DropdownMenuItem
@@ -1752,7 +1781,11 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
                               )}
 
                               <DropdownMenuItem
-                                onClick={(e) => handleDutyActiveToggle(e, duty, !duty.is_active)}
+                                onClick={() => {
+                                  setCancelDuty(duty);
+                                  setShiftAction(duty.is_active ? "disable" : "restore");
+                                  setCancelDialogOpen(true);
+                                }}
                                 className="hover:bg-violet-50 dark:hover:bg-violet-900/20 rounded-lg cursor-pointer text-xs sm:text-sm"
                               >
                                 {duty.is_active ? (
@@ -1763,7 +1796,7 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
                                 ) : (
                                   <>
                                     <CheckCircle className="mr-2 h-3 w-3 sm:h-4 sm:w-4 text-violet-500" />
-                                    Enable duty
+                                    Restore shift
                                   </>
                                 )}
                               </DropdownMenuItem>
@@ -1844,6 +1877,27 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
           onSuccess={refreshList}
         />
       )}
+
+      <CancelShiftDialog
+        duty={cancelDuty}
+        action={shiftAction}
+        open={cancelDialogOpen}
+        onOpenChange={(open) => {
+          setCancelDialogOpen(open);
+          if (!open) setCancelDuty(null);
+        }}
+        onSuccess={refreshList}
+      />
+
+      <TwelveHourFallbackDialog
+        duty={fallbackDuty}
+        open={fallbackDialogOpen}
+        onOpenChange={(open) => {
+          setFallbackDialogOpen(open);
+          if (!open) setFallbackDuty(null);
+        }}
+        onSuccess={refreshList}
+      />
 
       <GuardAssignmentCreateForm
         trigger={<div />}

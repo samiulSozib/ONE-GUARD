@@ -26,6 +26,7 @@ export interface DutySchedule {
   start_time: string;
   end_time: string;
   guards_required: number;
+  weekday_guards_required?: Record<string, number> | null;
   required_hours: number;
   guard_pay_basis: 'per_shift' | 'per_hour' | 'per_visit' | null;
   guard_pay_rate: number | null;
@@ -69,6 +70,7 @@ export interface CreateDutyScheduleDto {
   start_time: string;
   end_time: string;
   guards_required: number;
+  weekday_guards_required?: Record<string, number> | null;
   required_hours?: number;
   guard_pay_basis?: 'per_shift' | 'per_hour' | 'per_visit' | null;
   guard_pay_rate?: number | null;
@@ -99,6 +101,7 @@ export interface UpdateDutyScheduleDto {
   start_time?: string;
   end_time?: string;
   guards_required?: number;
+  weekday_guards_required?: Record<string, number> | null;
   required_hours?: number;
   guard_pay_basis?: 'per_shift' | 'per_hour' | 'per_visit' | null;
   guard_pay_rate?: number | null;
@@ -107,6 +110,8 @@ export interface UpdateDutyScheduleDto {
   is_active?: boolean;
   notes?: string | null;
   metadata?: Record<string, any> | null;
+  apply_scope?: 'future' | 'schedule_only';
+  effective_date?: string;
 }
 
 export interface DutyScheduleParams {

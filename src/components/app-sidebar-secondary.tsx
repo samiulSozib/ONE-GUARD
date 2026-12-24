@@ -165,6 +165,11 @@ const navGroups = [
         icon: AudioWaveform,
       },
       {
+        title: "Shift Change Requests",
+        url: "/shift-change-requests",
+        icon: ClipboardList,
+      },
+      {
         title: "Scheduling Settings",
         url: "/scheduling-settings",
         icon: Settings,

@@ -59,7 +59,6 @@ import { useAppSelector } from "@/hooks/useAppSelector";
 import {
   deleteAssignmentPlan,
   fetchAssignmentPlans,
-  toggleAssignmentPlanStatus,
 } from "@/store/slices/schedulingSlice";
 
 import {
@@ -69,6 +68,7 @@ import {
 } from "@/app/types/scheduling";
 
 import { DeleteDialog } from "../shared/delete-dialog";
+import { PlanAction, PlanActionDialog } from "./plan-action-dialog";
 import SweetAlertService from "@/lib/sweetAlert";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -178,6 +178,16 @@ export function AssignmentPlansDataTable({
     useState<GuardAssignmentPlan | null>(
       null
     );
+
+  const [planActionOpen, setPlanActionOpen] = useState(false);
+  const [planAction, setPlanAction] = useState<PlanAction | null>(null);
+  const [planForAction, setPlanForAction] = useState<GuardAssignmentPlan | null>(null);
+
+  const openPlanAction = (plan: GuardAssignmentPlan, action: PlanAction) => {
+    setPlanForAction(plan);
+    setPlanAction(action);
+    setPlanActionOpen(true);
+  };
 
   // ============================================
   // LOAD PLANS
@@ -346,44 +356,6 @@ export function AssignmentPlansDataTable({
           "Delete Failed",
           error?.message ||
           "Failed to delete assignment plan."
-        );
-      }
-    };
-
-  // ============================================
-  // TOGGLE ACTIVE STATUS
-  // ============================================
-
-  const handleToggleStatus =
-    async (
-      plan: GuardAssignmentPlan
-    ) => {
-      try {
-        await dispatch(
-          toggleAssignmentPlanStatus({
-            id: plan.id,
-
-            data: {
-              is_active:
-                !plan.is_active,
-            },
-          })
-        ).unwrap();
-
-        SweetAlertService.success(
-          "Status Updated",
-          `Plan has been ${!plan.is_active
-            ? "activated"
-            : "deactivated"
-          }.`
-        );
-      } catch (
-      error: any
-      ) {
-        SweetAlertService.error(
-          "Update Failed",
-          error?.message ||
-          "Failed to update status."
         );
       }
     };
@@ -1316,8 +1288,9 @@ export function AssignmentPlansDataTable({
                                 plan.is_active
                               }
                               onCheckedChange={() =>
-                                handleToggleStatus(
-                                  plan
+                                openPlanAction(
+                                  plan,
+                                  plan.is_active ? "pause" : "resume"
                                 )
                               }
                             />
@@ -1413,40 +1386,23 @@ export function AssignmentPlansDataTable({
 
                               <DropdownMenuSeparator />
 
-                              <DropdownMenuItem
-                                onClick={() =>
-                                  handleToggleStatus(
-                                    plan
-                                  )
-                                }
-                                className="text-blue-600"
-                              >
-                                {plan.is_active ? (
-                                  <>
-                                    <PowerOff
-                                      className="
-                                        mr-2
-                                        h-4
-                                        w-4
-                                      "
-                                    />
-
-                                    Deactivate
-                                  </>
-                                ) : (
-                                  <>
-                                    <Power
-                                      className="
-                                        mr-2
-                                        h-4
-                                        w-4
-                                      "
-                                    />
-
-                                    Activate
-                                  </>
-                                )}
-                              </DropdownMenuItem>
+                              {plan.is_active ? (
+                                <>
+                                  <DropdownMenuItem onClick={() => openPlanAction(plan, "pause")}>
+                                    Pause roster
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => openPlanAction(plan, "disable")}>
+                                    Disable roster
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => openPlanAction(plan, "stop")}>
+                                    Stop roster
+                                  </DropdownMenuItem>
+                                </>
+                              ) : (
+                                <DropdownMenuItem onClick={() => openPlanAction(plan, "resume")}>
+                                  Resume roster
+                                </DropdownMenuItem>
+                              )}
 
                               <DropdownMenuItem
                                 onClick={() =>
@@ -1616,6 +1572,25 @@ export function AssignmentPlansDataTable({
         }
         title="Delete Assignment Plan"
         description="Are you sure you want to delete this assignment plan? This action cannot be undone."
+      />
+
+      <PlanActionDialog
+        plan={planForAction}
+        action={planAction}
+        open={planActionOpen}
+        onOpenChange={(open) => {
+          setPlanActionOpen(open);
+          if (!open) {
+            setPlanForAction(null);
+            setPlanAction(null);
+          }
+        }}
+        onSuccess={() => {
+          dispatch(fetchAssignmentPlans({
+            page: filters.page,
+            per_page: filters.per_page,
+          }));
+        }}
       />
     </>
   );

@@ -1,5 +1,5 @@
 
-import { Duty, DutyParams, DutyState } from "@/app/types/duty";
+import { Duty, DutyParams, DutyState, UpdateDutyDto } from "@/app/types/duty";
 import { dutyService } from "@/service/duty.service";
 import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
 
@@ -72,7 +72,7 @@ export const createDuty = createAsyncThunk(
 export const updateDuty = createAsyncThunk(
   "duty/updateDuty",
   async (
-    { id, data }: { id: number; data: Partial<Duty> },
+    { id, data }: { id: number; data: UpdateDutyDto },
     { rejectWithValue }
   ) => {
     try {

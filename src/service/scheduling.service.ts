@@ -219,6 +219,56 @@ export const assignmentPlanService = {
       )
     ),
 
+  previewPlanChange: (
+    id: number,
+    data: { action: string; effective_date?: string; cancel_assignments?: boolean }
+  ) =>
+    handleApiResponse(
+      api.post<
+        ApiResponse<{
+          item: {
+            will_change: { id: number; title: string; duty_date: string }[];
+            locked: { id: number; title: string; duty_date: string }[];
+            standing_schedule_changes: boolean;
+          };
+        }>
+      >(`/admin/guard-assignment-plans/${id}/change-preview`, data)
+    ),
+
+  pausePlan: (
+    id: number,
+    data: { effective_date: string; cancel_assignments?: boolean }
+  ) =>
+    handleApiResponse(
+      api.post<ApiResponse<{ item: unknown; message: string }>>(
+        `/admin/guard-assignment-plans/${id}/pause`,
+        data
+      )
+    ),
+
+  disablePlan: (id: number) =>
+    handleApiResponse(
+      api.post<ApiResponse<{ item: unknown; message: string }>>(
+        `/admin/guard-assignment-plans/${id}/disable`
+      )
+    ),
+
+  resumePlan: (id: number, data?: { rewrite_assignments?: boolean }) =>
+    handleApiResponse(
+      api.post<ApiResponse<{ item: unknown; message: string }>>(
+        `/admin/guard-assignment-plans/${id}/resume`,
+        data || {}
+      )
+    ),
+
+  stopPlan: (id: number, data: { effective_date: string }) =>
+    handleApiResponse(
+      api.post<ApiResponse<{ item: unknown; message: string }>>(
+        `/admin/guard-assignment-plans/${id}/stop`,
+        data
+      )
+    ),
+
   /**
    * Delete assignment plan.
    */
