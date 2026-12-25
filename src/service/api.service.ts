@@ -31,7 +31,7 @@ api.interceptors.response.use(
     // You can add common success handling here
     return response;
   },
-  (error: AxiosError<{ errors:{message?:string},message?: string }>) => {
+  (error: AxiosError<{ errors?: Record<string, unknown> | { message?: string }, message?: string }>) => {
     if (error.response?.status === 401) {
       // Handle unauthorized access
       localStorage.removeItem('token');
@@ -39,7 +39,19 @@ api.interceptors.response.use(
       //window.location.href = '/auth/login';
     }
     console.log(error)
-    const errorMessage = error.response?.data?.errors?.message || error.message || 'An error occurred';
+    const payload = error.response?.data
+    const errors = payload?.errors
+    let errorMessage = payload?.message || error.message || 'An error occurred'
+    if (errors && typeof errors === 'object') {
+      if ('message' in errors && typeof errors.message === 'string' && errors.message) {
+        errorMessage = errors.message
+      } else {
+        const firstError = Object.values(errors).flat()[0]
+        if (typeof firstError === 'string' && firstError) {
+          errorMessage = firstError
+        }
+      }
+    }
     return Promise.reject(errorMessage);
   }
 );

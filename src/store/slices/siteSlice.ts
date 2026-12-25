@@ -1,5 +1,6 @@
 import { CreateSiteDto, Site, SiteParams, SiteState, UpdateSiteDto } from '@/app/types/site';
 import { siteService } from '@/service/site.service';
+import { unwrapApiItem } from '@/lib/unwrap-api-item';
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
 
 const initialState: SiteState = {
@@ -45,7 +46,7 @@ export const createSite = createAsyncThunk(
   'site/createSite',
   async (data: FormData | CreateSiteDto, { rejectWithValue }) => {
     try {
-      return await siteService.createSite(data);
+      return unwrapApiItem<Site>(await siteService.createSite(data));
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to create site';
       return rejectWithValue(errorMessage);
@@ -57,7 +58,7 @@ export const updateSite = createAsyncThunk(
   'site/updateSite',
   async ({ id, data }: { id: number; data: FormData | UpdateSiteDto }, { rejectWithValue }) => {
     try {
-      return await siteService.updateSite(id, data);
+      return unwrapApiItem<Site>(await siteService.updateSite(id, data));
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to update site';
       return rejectWithValue(errorMessage);
@@ -144,7 +145,6 @@ const siteSlice = createSlice({
       
       // Create Site
       .addCase(createSite.pending, (state) => {
-        state.isLoading = true;
         state.error = null;
       })
       .addCase(createSite.fulfilled, (state, action) => {

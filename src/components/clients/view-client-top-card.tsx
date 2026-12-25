@@ -1,4 +1,6 @@
-import React from "react";
+"use client";
+
+import React, { useState } from "react";
 import Link from "next/link";
 import { Card } from "../ui/card";
 import { Button } from "../ui/button";
@@ -6,8 +8,11 @@ import { ChevronLeft, Edit2Icon, PlusIcon, Sparkles } from "lucide-react";
 import { ViewClientTopCardProps } from "@/app/types/client";
 import { CreateSiteForm } from "./create-site-form";
 import { ClientSetupWizard } from "./client-setup-wizard";
+import { ClientUpdateForm } from "./client-edit-form";
 
-const ViewClientTopCard = ({ client }: ViewClientTopCardProps) => {
+const ViewClientTopCard = ({ client, onRefresh }: ViewClientTopCardProps) => {
+  const [editOpen, setEditOpen] = useState(false);
+
   return (
     <Card className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between p-3 sm:p-4">
       <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 min-w-0">
@@ -35,10 +40,22 @@ const ViewClientTopCard = ({ client }: ViewClientTopCardProps) => {
           <Button
             className="flex-shrink-0 justify-center text-xs sm:text-sm bg-[#B5A28A] hover:bg-[#9b8a73] text-white"
             variant="default"
+            onClick={() => setEditOpen(true)}
           >
             <Edit2Icon className="h-4 w-4 mr-1" />
             Edit Profile
           </Button>
+
+          <ClientUpdateForm
+            isOpen={editOpen}
+            onOpenChange={setEditOpen}
+            clientId={client.id}
+            onSuccess={() => {
+              setEditOpen(false);
+              onRefresh?.();
+            }}
+            trigger={<span className="hidden" />}
+          />
 
           <ClientSetupWizard
             initialClient={client}
@@ -64,7 +81,9 @@ const ViewClientTopCard = ({ client }: ViewClientTopCardProps) => {
               </Button>
             }
             clientId={client?.id}
-            onSuccess={() => {}}
+            onSuccess={() => {
+              onRefresh?.();
+            }}
           />
         </div>
       </div>

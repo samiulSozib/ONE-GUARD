@@ -103,7 +103,7 @@ export interface CreateSiteDto {
   guards_required: number;
   latitude?: number;  // Optional
   longitude?: number; // Optional
-  status: 'planned' | 'active' | 'paused' | 'completed';
+  status: 'planned' | 'running' | 'paused' | 'completed';
   site_instruction?: string;
   is_active?: boolean; // Optional, defaults to true
   locations?: CreateSiteLocationDto[];
@@ -126,7 +126,7 @@ export interface UpdateSiteDto {
   guards_required?: number;
   latitude?: number | null;
   longitude?: number | null;
-  status?: 'planned' | 'active' | 'paused' | 'completed';
+  status?: 'planned' | 'running' | 'paused' | 'completed';
   site_instruction?: string | null;
   is_active?: boolean;
   locations?: CreateSiteLocationDto[]; // This will replace all locations

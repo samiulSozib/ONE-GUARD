@@ -256,6 +256,7 @@ export interface PaginatedClientsResponse {
 
 export interface ViewClientTopCardProps {
   client: Client;
+  onRefresh?: () => void;
 }
 
 // ==================== Form Types ====================

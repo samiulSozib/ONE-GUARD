@@ -16,6 +16,8 @@ import {
     INDUSTRIES,
 } from "@/lib/validation/client.types"
 import { fetchClient, updateClient } from "@/store/slices/clientSlice"
+import { setNestedValue } from "@/lib/nested-form"
+import { serializeNestedSites, validateNestedSites } from "@/lib/site-form"
 import { DialogTitle } from "@radix-ui/react-dialog"
 import {
     Briefcase,
@@ -247,24 +249,7 @@ export function ClientUpdateForm({
 
     // Handle field change
     const handleFieldChange = useCallback((field: string, value: any) => {
-        setFormData(prev => {
-            const fieldPath = field.split('.')
-            if (fieldPath.length === 1) {
-                return { ...prev, [field]: value }
-            } else if (fieldPath.length >= 2) {
-                const newState = { ...prev }
-                let current: any = newState
-                for (let i = 0; i < fieldPath.length - 1; i++) {
-                    if (!current[fieldPath[i]]) {
-                        current[fieldPath[i]] = {}
-                    }
-                    current = current[fieldPath[i]]
-                }
-                current[fieldPath[fieldPath.length - 1]] = value
-                return newState
-            }
-            return prev
-        })
+        setFormData(prev => setNestedValue(prev, field, value))
 
         if (errors[field]) {
             setErrors(prev => {
@@ -556,14 +541,13 @@ export function ClientUpdateForm({
             locations: [],
             site_document_types: []
         }
-        handleFieldChange("sites", [...formData.sites, newSite])
+        setFormData(prev => ({ ...prev, sites: [...prev.sites, newSite] }))
         setExpandedSections(prev => ({ ...prev, sites: true }))
-    }, [formData.sites, handleFieldChange])
+    }, [])
 
     const removeSite = useCallback((index: number) => {
-        const updatedSites = formData.sites.filter((_, i) => i !== index)
-        handleFieldChange("sites", updatedSites)
-    }, [formData.sites, handleFieldChange])
+        setFormData(prev => ({ ...prev, sites: prev.sites.filter((_, i) => i !== index) }))
+    }, [])
 
     // Location management within site
     const addLocationToSite = useCallback((siteIndex: number) => {
@@ -574,16 +558,22 @@ export function ClientUpdateForm({
             longitude: 0,
             is_active: true
         }
-        const updatedSites = [...formData.sites]
-        updatedSites[siteIndex].locations = [...updatedSites[siteIndex].locations, newLocation]
-        handleFieldChange("sites", updatedSites)
-    }, [formData.sites, handleFieldChange])
+        setFormData(prev => ({
+            ...prev,
+            sites: prev.sites.map((site, i) => i === siteIndex
+                ? { ...site, locations: [...(site.locations || []), newLocation] }
+                : site)
+        }))
+    }, [])
 
     const removeLocationFromSite = useCallback((siteIndex: number, locationIndex: number) => {
-        const updatedSites = [...formData.sites]
-        updatedSites[siteIndex].locations = updatedSites[siteIndex].locations.filter((_, i) => i !== locationIndex)
-        handleFieldChange("sites", updatedSites)
-    }, [formData.sites, handleFieldChange])
+        setFormData(prev => ({
+            ...prev,
+            sites: prev.sites.map((site, i) => i === siteIndex
+                ? { ...site, locations: (site.locations || []).filter((_, idx) => idx !== locationIndex) }
+                : site)
+        }))
+    }, [])
 
     // File upload handlers
     const handleProfileImageUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
@@ -705,6 +695,13 @@ export function ClientUpdateForm({
             return
         }
 
+        const siteError = validateNestedSites(formData.sites)
+        if (siteError) {
+            setStep(3)
+            SweetAlertService.warning('Site details incomplete', siteError)
+            return
+        }
+
         setIsSubmitting(true)
 
         try {
@@ -762,7 +759,7 @@ export function ClientUpdateForm({
 
             // Sites
             if (formData.sites.length > 0) {
-                submitFormData.append('sites', JSON.stringify(formData.sites))
+                submitFormData.append('sites', JSON.stringify(serializeNestedSites(formData.sites)))
             }
 
             // Document types (for reference)
@@ -859,15 +856,24 @@ export function ClientUpdateForm({
 
     const nextStep = useCallback(async () => {
         const isValid = await validateStep(step, true)
-        if (isValid) {
-            setStep(step + 1)
-        } else {
+        if (!isValid) {
             await SweetAlertService.warning(
                 'Incomplete Information',
                 'Please fill in all required fields correctly before proceeding.'
             )
+            return
         }
-    }, [step, validateStep])
+
+        if (step === 3) {
+            const siteError = validateNestedSites(formData.sites)
+            if (siteError) {
+                await SweetAlertService.warning('Site details incomplete', siteError)
+                return
+            }
+        }
+
+        setStep(step + 1)
+    }, [step, validateStep, formData.sites])
 
     const prevStep = useCallback(() => {
         setStep(step - 1)

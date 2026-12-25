@@ -25,6 +25,8 @@ import { fetchContracts } from "@/store/slices/clientContractSlice"
 import { fetchClients } from "@/store/slices/clientSlice"
 import { AsyncEntitySelect } from "@/components/ui/async-entity-select"
 import { createSite } from "@/store/slices/siteSlice"
+import { createSiteLocation } from "@/store/slices/siteLocationSlice"
+import { getSiteTimezoneError, normalizeSiteStatus } from "@/lib/site-form"
 import {
   Building,
   Check,
@@ -105,7 +107,7 @@ interface CreateSiteFormData {
   guards_required: number
   latitude?: number
   longitude?: number
-  status: 'planned' | 'active' | 'paused' | 'completed'
+  status: 'planned' | 'running' | 'paused' | 'completed'
   site_instruction?: string
   locations: Location[]
   useCurrentLocation?: boolean
@@ -126,7 +128,7 @@ interface SubmitSiteData {
   site_name: string
   address: string
   guards_required: number
-  status: 'planned' | 'active' | 'paused' | 'completed'
+  status: 'planned' | 'running' | 'paused' | 'completed'
   site_instruction?: string
   latitude?: number
   longitude?: number
@@ -426,6 +428,11 @@ export function CreateSiteWithClientForm({
       errors.guards_required = "At least 1 guard is required"
     }
 
+    const timezoneError = getSiteTimezoneError(formData.timezone, formData.latitude, formData.longitude)
+    if (timezoneError) {
+      errors.timezone = timezoneError
+    }
+
     // Validate locations if any
     locations.forEach((location, index) => {
       if (!location.title || location.title.trim() === "") {
@@ -464,7 +471,7 @@ export function CreateSiteWithClientForm({
         site_name: formData.site_name,
         address: formData.address,
         guards_required: formData.guards_required,
-        status: formData.status,
+        status: normalizeSiteStatus(formData.status),
         site_instruction: formData.site_instruction || "",
         is_active: true,
         timezone: formData.timezone || null,
@@ -482,20 +489,33 @@ export function CreateSiteWithClientForm({
         submitData.client_contract_id = formData.client_contract_id
       }
 
-      if (formData.latitude) {
+      if (typeof formData.latitude === "number") {
         submitData.latitude = formData.latitude
       }
 
-      if (formData.longitude) {
+      if (typeof formData.longitude === "number") {
         submitData.longitude = formData.longitude
       }
 
       const result = await dispatch(createSite(submitData))
 
       if (createSite.fulfilled.match(result)) {
+        const createdSite = result.payload
+        if (createdSite?.id && locations.length > 0) {
+          for (const location of locations) {
+            await dispatch(createSiteLocation({
+              site_id: createdSite.id,
+              title: location.title,
+              description: location.description || "",
+              latitude: location.latitude,
+              longitude: location.longitude,
+              is_active: location.is_active,
+            })).unwrap()
+          }
+        }
         setIsSuccess(true)
         resetForm()
-        onSuccess?.(result.payload)
+        onSuccess?.(createdSite)
         setOpen(false)
       } else {
         throw result.payload || new Error("Failed to create site")
@@ -863,7 +883,7 @@ export function CreateSiteWithClientForm({
                         <Label className="text-sm font-medium">Status</Label>
                         <Select
                           value={formData.status}
-                          onValueChange={(value: 'planned' | 'active' | 'paused' | 'completed') => handleFieldChange('status', value)}
+                          onValueChange={(value: 'planned' | 'running' | 'paused' | 'completed') => handleFieldChange('status', value)}
                           disabled={isLoading}
                         >
                           <SelectTrigger>
@@ -871,7 +891,7 @@ export function CreateSiteWithClientForm({
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="planned">Planned</SelectItem>
-                            <SelectItem value="active">Active</SelectItem>
+                            <SelectItem value="running">Running</SelectItem>
                             <SelectItem value="paused">Paused</SelectItem>
                             <SelectItem value="completed">Completed</SelectItem>
                           </SelectContent>
@@ -922,8 +942,11 @@ export function CreateSiteWithClientForm({
                           </SelectContent>
                         </Select>
                         <p className="text-xs text-gray-500">
-                          Select the timezone for this site. If not set, the default timezone will be used.
+                          Select a timezone, or provide latitude and longitude so the timezone can be resolved.
                         </p>
+                        {validationErrors.timezone && (
+                          <p className="text-xs text-red-500">{validationErrors.timezone}</p>
+                        )}
                       </div>
                     </CardContent>
                   </Card>

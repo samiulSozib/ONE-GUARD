@@ -20,9 +20,10 @@ import { Client } from "@/app/types/client";
 
 interface ViewClientContentProps {
   client: Client;
+  onRefresh?: () => void;
 }
 
-export default function ViewClientContent({ client }: ViewClientContentProps) {
+export default function ViewClientContent({ client, onRefresh }: ViewClientContentProps) {
   const tabs = [
     { 
       value: "personal", 
@@ -186,7 +187,7 @@ export default function ViewClientContent({ client }: ViewClientContentProps) {
             </TabsContent>
 
             <TabsContent value="sites" className="m-2">
-              <Site client={client}/>
+              <Site client={client} onRefresh={onRefresh} />
             </TabsContent>
 
             <TabsContent value="billing" className="m-0">

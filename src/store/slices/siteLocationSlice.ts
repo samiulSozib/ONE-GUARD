@@ -4,6 +4,7 @@ import {
   SiteLocationState
 } from '@/app/types/siteLocation.types';
 import { siteLocationService } from '@/service/siteLocation.service';
+import { unwrapApiItem } from '@/lib/unwrap-api-item';
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
 
 const initialState: SiteLocationState = {
@@ -49,7 +50,7 @@ export const createSiteLocation = createAsyncThunk(
   'siteLocation/createSiteLocation',
   async (data: Omit<SiteLocation, 'id' | 'created_at' | 'updated_at'>, { rejectWithValue }) => {
     try {
-      return await siteLocationService.createSiteLocation(data);
+      return unwrapApiItem<SiteLocation>(await siteLocationService.createSiteLocation(data));
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to create site location';
       return rejectWithValue(errorMessage);
@@ -61,7 +62,7 @@ export const updateSiteLocation = createAsyncThunk(
   'siteLocation/updateSiteLocation',
   async ({ id, data }: { id: number; data: Partial<SiteLocation> }, { rejectWithValue }) => {
     try {
-      return await siteLocationService.updateSiteLocation(id, data);
+      return unwrapApiItem<SiteLocation>(await siteLocationService.updateSiteLocation(id, data));
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to update site location';
       return rejectWithValue(errorMessage);

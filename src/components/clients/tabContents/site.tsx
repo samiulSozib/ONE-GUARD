@@ -35,6 +35,7 @@ import {
 } from "@/store/slices/siteLocationSlice";
 import { Client } from "@/app/types/client";
 import { SiteLocation } from "@/app/types/site";
+import { CreateSiteForm } from "@/components/clients/create-site-form";
 import SweetAlertService from "@/lib/sweetAlert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -58,6 +59,7 @@ declare global {
 
 interface SiteProps {
   client: Client;
+  onRefresh?: () => void;
 }
 
 interface LocationFormData {
@@ -110,7 +112,7 @@ const getStatusDisplay = (status: string = "planned") => {
   return statusMap[status] || status;
 };
 
-export function Site({ client }: SiteProps) {
+export function Site({ client, onRefresh }: SiteProps) {
   const dispatch = useAppDispatch();
   const { sites, isLoading, error } = useAppSelector((state) => state.site);
   
@@ -140,7 +142,7 @@ export function Site({ client }: SiteProps) {
     if (client?.id) {
       dispatch(fetchSites({ 
         client_id: client.id,
-        per_page: 10,
+        per_page: 100,
         include_locations: true 
       }));
     }
@@ -293,7 +295,7 @@ export function Site({ client }: SiteProps) {
         if (client?.id) {
           dispatch(fetchSites({ 
             client_id: client.id,
-            per_page: 10,
+            per_page: 100,
             include_locations: true 
           }));
         }
@@ -341,7 +343,7 @@ export function Site({ client }: SiteProps) {
         if (client?.id) {
           dispatch(fetchSites({ 
             client_id: client.id,
-            per_page: 10,
+            per_page: 100,
             include_locations: true 
           }));
         }
@@ -436,13 +438,7 @@ export function Site({ client }: SiteProps) {
       }
 
       // Refresh sites to get updated locations
-      if (client?.id) {
-        dispatch(fetchSites({ 
-          client_id: client.id,
-          per_page: 10,
-          include_locations: true 
-        }));
-      }
+      refreshClientSites();
 
       setIsLocationDialogOpen(false);
       setLocationForm(defaultLocationForm);
@@ -450,7 +446,7 @@ export function Site({ client }: SiteProps) {
     } catch (error) {
       SweetAlertService.error(
         editingLocation ? 'Update Failed' : 'Creation Failed',
-        `Failed to ${editingLocation ? 'update' : 'create'} location. Please try again.`
+        error instanceof Error ? error.message : `Failed to ${editingLocation ? 'update' : 'create'} location. Please try again.`
       );
     } finally {
       setLocationSubmitLoading(false);
@@ -462,15 +458,27 @@ export function Site({ client }: SiteProps) {
     if (client?.id) {
       dispatch(fetchSites({ 
         client_id: client.id,
-        per_page: 10,
+        per_page: 100,
         include_locations: true 
       }));
     }
   };
 
   // Format address
-  const formatAddress = (address: string) => {
+  const formatAddress = (address?: string | null) => {
+    if (!address) return "No address";
     return address.length > 50 ? `${address.substring(0, 50)}...` : address;
+  };
+
+  const refreshClientSites = () => {
+    if (client?.id) {
+      dispatch(fetchSites({
+        client_id: client.id,
+        per_page: 100,
+        include_locations: true,
+      }));
+    }
+    onRefresh?.();
   };
 
   // Loading skeleton
@@ -532,8 +540,10 @@ export function Site({ client }: SiteProps) {
     );
   }
 
+  const clientSites = (sites || []).filter((site) => site?.id && (!site.client_id || site.client_id === client.id));
+
   // No sites state
-  if (!sites || sites.length === 0) {
+  if (!clientSites.length) {
     return (
       <div className="container mx-auto p-4">
         <Card>
@@ -545,6 +555,16 @@ export function Site({ client }: SiteProps) {
             <p className="text-sm text-gray-500 text-center max-w-md mb-4">
               This client does not have any sites yet. Create a new site to get started.
             </p>
+            <CreateSiteForm
+              trigger={
+                <Button>
+                  <Plus className="h-4 w-4 mr-1" />
+                  Add Site
+                </Button>
+              }
+              clientId={client.id}
+              onSuccess={refreshClientSites}
+            />
           </CardContent>
         </Card>
       </div>
@@ -553,6 +573,19 @@ export function Site({ client }: SiteProps) {
 
   return (
     <div className="container mx-auto p-4 space-y-6">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-lg font-semibold">Client Sites</h3>
+        <CreateSiteForm
+          trigger={
+            <Button size="sm">
+              <Plus className="h-4 w-4 mr-1" />
+              Add Site
+            </Button>
+          }
+          clientId={client.id}
+          onSuccess={refreshClientSites}
+        />
+      </div>
       {/* Location Dialog */}
       <Dialog open={isLocationDialogOpen} onOpenChange={setIsLocationDialogOpen}>
         <DialogContent className="sm:max-w-[500px]">
@@ -666,7 +699,7 @@ export function Site({ client }: SiteProps) {
       </Dialog>
 
       {/* Sites Grid */}
-      {sites.map((site) => (
+      {clientSites.map((site) => (
         <div key={site.id} className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Info Content Column */}
           <Card className="w-full hover:shadow-lg transition-shadow">

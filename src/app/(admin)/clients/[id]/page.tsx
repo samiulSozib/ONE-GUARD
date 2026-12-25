@@ -4,10 +4,11 @@ import { useParams, useSearchParams } from "next/navigation";
 import { Client } from "@/app/types/client";
 import { Card } from "@/components/ui/card";
 import ViewClientContent from "@/components/clients/view-client-content";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import ViewClientTopCard from "@/components/clients/view-client-top-card";
 import { useAppDispatch } from "@/hooks/useAppDispatch";
 import { fetchClient } from "@/store/slices/clientSlice";
+import { fetchSites } from "@/store/slices/siteSlice";
 import { Loader2 } from "lucide-react";
 
 export default function ViewClientPage() {
@@ -20,53 +21,51 @@ export default function ViewClientPage() {
 
   const clientId = Number(params.id);
 
-  useEffect(() => {
-    let cancelled = false;
+  const loadClient = useCallback(async (showSpinner = true) => {
+    if (showSpinner) setIsLoading(true);
+    setError(null);
 
-    const load = async () => {
-      setIsLoading(true);
-      setError(null);
-
-      const clientParam = searchParams.get("client");
-      if (clientParam) {
-        try {
-          const decodedClient = JSON.parse(decodeURIComponent(clientParam));
-          if (!cancelled) setClient(decodedClient);
-        } catch {
-          // fall through to API
-        }
-      }
-
-      if (!clientId || Number.isNaN(clientId)) {
-        if (!cancelled) {
-          setIsLoading(false);
-          setError("Invalid client id.");
-        }
-        return;
-      }
-
+    const clientParam = searchParams.get("client");
+    if (clientParam) {
       try {
-        const result = await dispatch(
-          fetchClient({
-            id: clientId,
-            params: { include: ["sites", "contacts", "documents"] },
-          })
-        ).unwrap();
-        if (!cancelled) setClient(result);
-      } catch (e: any) {
-        if (!cancelled && !clientParam) {
-          setError(e || "Client not found.");
-        }
-      } finally {
-        if (!cancelled) setIsLoading(false);
+        const decodedClient = JSON.parse(decodeURIComponent(clientParam));
+        setClient(decodedClient);
+      } catch {
+        // fall through to API
       }
-    };
+    }
 
-    load();
-    return () => {
-      cancelled = true;
-    };
+    if (!clientId || Number.isNaN(clientId)) {
+      setIsLoading(false);
+      setError("Invalid client id.");
+      return;
+    }
+
+    try {
+      const result = await dispatch(
+        fetchClient({
+          id: clientId,
+          params: { include: ["sites", "contacts", "documents"] },
+        })
+      ).unwrap();
+      setClient(result);
+      dispatch(fetchSites({
+        client_id: clientId,
+        per_page: 100,
+        include_locations: true,
+      }));
+    } catch (e: any) {
+      if (!clientParam) {
+        setError(e || "Client not found.");
+      }
+    } finally {
+      setIsLoading(false);
+    }
   }, [clientId, searchParams, dispatch]);
+
+  useEffect(() => {
+    loadClient();
+  }, [loadClient]);
 
   if (isLoading && !client) {
     return (
@@ -104,10 +103,10 @@ export default function ViewClientPage() {
     <div className="flex flex-1 flex-col h-full">
       <div className="@container/main flex flex-1 flex-col gap-2 h-full">
         <div className="pt-6 px-4 md:px-6">
-          <ViewClientTopCard client={client} />
+          <ViewClientTopCard client={client} onRefresh={() => loadClient(false)} />
         </div>
         <div className="py-2 px-4 md:px-6">
-          <ViewClientContent client={client} />
+          <ViewClientContent client={client} onRefresh={() => loadClient(false)} />
         </div>
       </div>
     </div>
