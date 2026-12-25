@@ -157,7 +157,7 @@ export function ReplaceGuardDialog({
             Replace Guard
           </DialogTitle>
           <DialogDescription>
-            Replace the current guard with another guard for this assignment.
+            Replace the current guard with another guard for this assignment. If the shift already started and nobody checked in, coverage start moves to now for the replacement officer.
           </DialogDescription>
         </DialogHeader>
 

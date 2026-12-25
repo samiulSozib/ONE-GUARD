@@ -41,6 +41,7 @@ import {
   Filter,
   UserPlus,
   TimerReset,
+  RefreshCw,
 } from "lucide-react";
 import {
   Card,
@@ -101,6 +102,8 @@ import {
 } from "@/app/types/duty";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { GuardAssignmentCreateForm } from "@/components/guard-assignment/guard-assignment-create-form";
+import { ReplaceGuardDialog } from "@/components/guard-assignment/replace-guard-dialog";
+import { GuardAssignment } from "@/app/types/guardAssignment";
 import { AsyncEntitySelect } from "@/components/ui/async-entity-select";
 
 // Components
@@ -370,6 +373,8 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
   const [timingFilter, setTimingFilter] = useState("all");
   const [assignDialogOpen, setAssignDialogOpen] = useState(false);
   const [assignDutyId, setAssignDutyId] = useState<number | undefined>(undefined);
+  const [replaceDialogOpen, setReplaceDialogOpen] = useState(false);
+  const [assignmentToReplace, setAssignmentToReplace] = useState<GuardAssignment | null>(null);
   const [fallbackDialogOpen, setFallbackDialogOpen] = useState(false);
   const [fallbackDuty, setFallbackDuty] = useState<Duty | null>(null);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
@@ -753,7 +758,47 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
     dispatch(fetchDuties(buildFetchParams()));
   };
 
+  const assignmentFromDuty = (
+    duty: Duty,
+    assignment: NonNullable<Duty["assignments"]>[number]
+  ): GuardAssignment => ({
+    id: assignment.id,
+    guard_id: assignment.guard_id,
+    duty_id: duty.id,
+    start_date: duty.start_datetime,
+    end_date: duty.end_datetime,
+    status: assignment.status,
+    guard: assignment.guard
+      ? {
+          id: assignment.guard.id,
+          user_id: 0,
+          guard_code: assignment.guard.guard_code || "",
+          full_name: assignment.guard.full_name,
+          phone: assignment.guard.phone || "",
+          email: "",
+          profile_image: assignment.guard.profile_image || null,
+          profile_image_url: assignment.guard.profile_image_url || null,
+          status: null,
+          user_is_active: true,
+        }
+      : undefined,
+    duty,
+  });
+
   const openAssignDialog = (duty: Duty) => {
+    const activeAssignment = (duty.assignments || []).find(
+      (assignment) => assignment.status === "active"
+    );
+    const remainingGuards =
+      duty.remaining_guards_count ??
+      Math.max(duty.guards_required - (duty.assigned_guards_count ?? 0), 0);
+
+    if (activeAssignment && remainingGuards <= 0) {
+      setAssignmentToReplace(assignmentFromDuty(duty, activeAssignment));
+      setReplaceDialogOpen(true);
+      return;
+    }
+
     setAssignDutyId(duty.id);
     setAssignDialogOpen(true);
   };
@@ -1750,6 +1795,22 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
                                     <UserPlus className="mr-2 h-3 w-3 sm:h-4 sm:w-4 text-emerald-500" />
                                     Assign guard
                                   </DropdownMenuItem>
+                                  {(duty.assignments || []).some((assignment) => assignment.status === "active") ? (
+                                    <DropdownMenuItem
+                                      onClick={() => {
+                                        const activeAssignment = (duty.assignments || []).find(
+                                          (assignment) => assignment.status === "active"
+                                        );
+                                        if (!activeAssignment) return;
+                                        setAssignmentToReplace(assignmentFromDuty(duty, activeAssignment));
+                                        setReplaceDialogOpen(true);
+                                      }}
+                                      className="hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg cursor-pointer text-xs sm:text-sm"
+                                    >
+                                      <RefreshCw className="mr-2 h-3 w-3 sm:h-4 sm:w-4 text-blue-500" />
+                                      Replace Guard
+                                    </DropdownMenuItem>
+                                  ) : null}
                                   {duty.source_type !== 'exception' && duty.duty_schedule_id ? (
                                     <DropdownMenuItem
                                       onClick={() => {
@@ -1951,6 +2012,21 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
         preSelectedDutyId={assignDutyId}
         onSuccess={refreshList}
       />
+
+      {assignmentToReplace ? (
+        <ReplaceGuardDialog
+          isOpen={replaceDialogOpen}
+          onOpenChange={(open) => {
+            setReplaceDialogOpen(open);
+            if (!open) setAssignmentToReplace(null);
+          }}
+          assignment={assignmentToReplace}
+          onSuccess={() => {
+            refreshList();
+            setAssignmentToReplace(null);
+          }}
+        />
+      ) : null}
     </>
   );
 }

@@ -209,20 +209,22 @@ export function GuardAssignmentEditForm({
                     }}
                     extraParams={{
                       is_active: true,
-                      ...(formValues.guard_id ? { guard_id: formValues.guard_id } : {}),
+                      hide_completed: true,
+                      assignable: true,
+                      ...(formValues.guard_id
+                        ? { available_for_guard_id: formValues.guard_id }
+                        : {}),
                     }}
-                    placeholder={formValues.guard_id ? "Select duty" : "Select guard first"}
+                    placeholder="Select duty"
                     searchPlaceholder="Search duties..."
-                    disabled={isLoading || isFetching || !formValues.guard_id}
-                    enabled={isOpen !== false && Boolean(formValues.guard_id)}
+                    disabled={isLoading || isFetching}
+                    enabled={isOpen !== false}
                   />
                   {errors.duty_id && (
                     <p className="text-sm text-red-500 mt-1">{errors.duty_id.message}</p>
                   )}
                   <p className="text-xs text-gray-500 mt-1">
-                    {formValues.guard_id && formValues.guard_id > 0
-                      ? "Showing duties assigned to selected guard"
-                      : "Select a guard to see available duties"}
+                    Showing open shifts that still need an officer.
                   </p>
                 </div>
               </div>

@@ -5,6 +5,8 @@
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -379,6 +381,10 @@ export function GuardAssignmentCreateForm({
         </DialogTrigger>
 
         <DialogContent className="sm:max-w-[700px] w-[95vw] max-w-[95vw] mx-auto max-h-[90vh] overflow-y-auto dark:bg-gray-900 p-4 sm:p-6">
+          <DialogTitle className="sr-only">Assign Guard to Duty</DialogTitle>
+          <DialogDescription className="sr-only">
+            Assign an officer to an open shift.
+          </DialogDescription>
           {/* Header */}
           <div className="flex items-center gap-2 text-lg font-semibold mb-4 sm:mb-6 sticky top-0 bg-white dark:bg-gray-900 z-10 pb-2 border-b">
             <Image src="/images/logo.png" alt="" width={24} height={24} />
@@ -412,7 +418,9 @@ export function GuardAssignmentCreateForm({
                       value={singleFormValues.guard_id || ""}
                       onChange={(value) => {
                         setSingleValue("guard_id", Number(value) || 0, { shouldValidate: true });
-                        setSingleValue("duty_id", 0);
+                        if (!preSelectedDutyId) {
+                          setSingleValue("duty_id", 0);
+                        }
                       }}
                       placeholder="Select guard"
                       searchPlaceholder="Search guards by name or code..."
@@ -439,17 +447,17 @@ export function GuardAssignmentCreateForm({
                           }}
                           extraParams={{
                             is_active: true,
-                            ...(singleFormValues.guard_id ? { guard_id: singleFormValues.guard_id } : {}),
+                            hide_completed: true,
+                            assignable: true,
+                            ...(singleFormValues.guard_id
+                              ? { available_for_guard_id: singleFormValues.guard_id }
+                              : {}),
                           }}
-                          placeholder={singleFormValues.guard_id ? "Select duty" : "Select guard first"}
+                          placeholder={preSelectedDutyId ? "Selected shift" : "Select duty"}
                           searchPlaceholder="Search duties by title or site..."
-                          emptyMessage={
-                            !singleFormValues.guard_id
-                              ? "Select a guard first"
-                              : "No duties available for this guard"
-                          }
-                          disabled={isLoading || !singleFormValues.guard_id}
-                          enabled={isOpen !== false && Boolean(singleFormValues.guard_id)}
+                          emptyMessage="No open shifts available"
+                          disabled={isLoading || Boolean(preSelectedDutyId)}
+                          enabled={isOpen !== false}
                         />
                       </div>
                       <Button
@@ -468,9 +476,9 @@ export function GuardAssignmentCreateForm({
                       <p className="text-sm text-red-500 mt-1">{singleErrors.duty_id.message}</p>
                     )}
                     <p className="text-xs text-gray-500 mt-1">
-                      {singleFormValues.guard_id && singleFormValues.guard_id > 0
-                        ? "Showing duties for the selected guard"
-                        : "Select a guard to see available duties"}
+                      {preSelectedDutyId
+                        ? "This shift is selected from Shift List."
+                        : "Showing open shifts that still need an officer."}
                     </p>
                   </div>
                 </div>
