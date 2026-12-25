@@ -1,12 +1,13 @@
 "use client"
 
-import { useMemo, useState } from "react"
-import { useRouter } from "next/navigation"
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent } from "react"
+import { usePathname, useRouter } from "next/navigation"
 import { formatDistanceToNow } from "date-fns"
 import {
   Bell,
   BellOff,
   CheckCheck,
+  GripVertical,
   MapPin,
   Settings2,
   ShieldAlert,
@@ -72,6 +73,26 @@ function kindCardClass(kind: NotificationKind, unread: boolean) {
   }
 }
 
+const PANEL_POS_KEY = "admin_notification_panel_pos"
+const PANEL_WIDTH = 640
+const PANEL_HEIGHT = 520
+
+function clampPanelPosition(x: number, y: number, width: number, height: number) {
+  const maxX = Math.max(8, window.innerWidth - width - 8)
+  const maxY = Math.max(8, window.innerHeight - height - 8)
+  return {
+    x: Math.min(Math.max(8, x), maxX),
+    y: Math.min(Math.max(8, y), maxY),
+  }
+}
+
+function defaultPanelPosition() {
+  if (typeof window === "undefined") return { x: 24, y: 88 }
+  const width = Math.min(PANEL_WIDTH, window.innerWidth - 16)
+  const height = Math.min(PANEL_HEIGHT, window.innerHeight - 96)
+  return clampPanelPosition(window.innerWidth - width - 20, 88, width, height)
+}
+
 function KindIcon({ kind }: { kind: NotificationKind }) {
   if (kind === "sos") return <ShieldAlert className="h-4 w-4" />
   if (kind === "geofence") return <MapPin className="h-4 w-4" />
@@ -115,6 +136,7 @@ function MessageCard({
 
 export function NotificationCenter({ variant = "floating" }: { variant?: "floating" | "page" }) {
   const router = useRouter()
+  const pathname = usePathname()
   const {
     visibleNotifications,
     unreadCount,
@@ -139,6 +161,104 @@ export function NotificationCenter({ variant = "floating" }: { variant?: "floati
   } = useSocketNotifications()
 
   const [showSettings, setShowSettings] = useState(false)
+  const [panelPos, setPanelPos] = useState({ x: 24, y: 88 })
+  const panelPosRef = useRef(panelPos)
+  const dragRef = useRef<{
+    pointerId: number
+    startX: number
+    startY: number
+    originX: number
+    originY: number
+  } | null>(null)
+  const panelRef = useRef<HTMLDivElement | null>(null)
+
+  const updatePanelPos = (next: { x: number; y: number }) => {
+    panelPosRef.current = next
+    setPanelPos(next)
+  }
+
+  useEffect(() => {
+    if (variant !== "floating") return
+    try {
+      const saved = localStorage.getItem(PANEL_POS_KEY)
+      if (saved) {
+        const parsed = JSON.parse(saved) as { x: number; y: number }
+        const width = panelRef.current?.offsetWidth || Math.min(PANEL_WIDTH, window.innerWidth - 16)
+        const height = panelRef.current?.offsetHeight || Math.min(PANEL_HEIGHT, window.innerHeight - 96)
+        updatePanelPos(clampPanelPosition(parsed.x, parsed.y, width, height))
+        return
+      }
+    } catch {
+      // Fall back to the default corner if saved position cannot be read.
+    }
+    updatePanelPos(defaultPanelPosition())
+  }, [variant])
+
+  useEffect(() => {
+    if (variant !== "floating") return
+
+    const handleResize = () => {
+      const width = panelRef.current?.offsetWidth || Math.min(PANEL_WIDTH, window.innerWidth - 16)
+      const height = panelRef.current?.offsetHeight || Math.min(PANEL_HEIGHT, window.innerHeight - 96)
+      updatePanelPos(clampPanelPosition(panelPosRef.current.x, panelPosRef.current.y, width, height))
+    }
+
+    window.addEventListener("resize", handleResize)
+    return () => window.removeEventListener("resize", handleResize)
+  }, [variant])
+
+  const startDrag = (event: PointerEvent<HTMLDivElement> | ReactMouseEvent<HTMLDivElement>) => {
+    if (variant !== "floating") return
+    const target = event.target as HTMLElement
+    if (target.closest("button, a, input, [role='switch']")) return
+
+    dragRef.current = {
+      pointerId: "pointerId" in event ? event.pointerId : 1,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: panelPosRef.current.x,
+      originY: panelPosRef.current.y,
+    }
+  }
+
+  useEffect(() => {
+    if (variant !== "floating") return
+
+    const handleMove = (event: globalThis.MouseEvent) => {
+      if (!dragRef.current) return
+      const width = panelRef.current?.offsetWidth || PANEL_WIDTH
+      const height = panelRef.current?.offsetHeight || PANEL_HEIGHT
+      updatePanelPos(
+        clampPanelPosition(
+          dragRef.current.originX + (event.clientX - dragRef.current.startX),
+          dragRef.current.originY + (event.clientY - dragRef.current.startY),
+          width,
+          height
+        )
+      )
+    }
+
+    const handleUp = () => {
+      if (!dragRef.current) return
+      dragRef.current = null
+      try {
+        localStorage.setItem(PANEL_POS_KEY, JSON.stringify(panelPosRef.current))
+      } catch {
+        // Position still works for this session if storage is unavailable.
+      }
+    }
+
+    window.addEventListener("pointermove", handleMove)
+    window.addEventListener("mousemove", handleMove)
+    window.addEventListener("pointerup", handleUp)
+    window.addEventListener("mouseup", handleUp)
+    return () => {
+      window.removeEventListener("pointermove", handleMove)
+      window.removeEventListener("mousemove", handleMove)
+      window.removeEventListener("pointerup", handleUp)
+      window.removeEventListener("mouseup", handleUp)
+    }
+  }, [variant])
 
   const conversations = useMemo(() => {
     const map = new Map<
@@ -179,25 +299,40 @@ export function NotificationCenter({ variant = "floating" }: { variant?: "floati
     const guardId = notification.data?.guard_id
     if (guardId) {
       router.push(`/guard-live-map?guardId=${guardId}`)
+      openCenter(notification.conversationKey)
     }
   }
 
   const panel = (
     <div
+      ref={variant === "floating" ? panelRef : undefined}
       className={cn(
         "flex overflow-hidden border bg-background shadow-2xl",
         variant === "page"
           ? "h-[calc(100vh-8rem)] rounded-2xl"
-          : "h-[min(78vh,640px)] w-[min(96vw,760px)] rounded-2xl"
+          : "h-[min(70vh,520px)] w-[min(92vw,640px)] rounded-2xl"
       )}
     >
-      <aside className="flex w-[240px] shrink-0 flex-col border-r bg-muted/30">
-        <div className="flex items-center justify-between border-b px-3 py-3">
-          <div>
-            <p className="text-sm font-semibold">Inbox</p>
-            <p className="text-[11px] text-muted-foreground">
-              {unreadCount} unread
-            </p>
+      <aside className="flex w-[220px] shrink-0 flex-col border-r bg-muted/30">
+        <div
+          className={cn(
+            "flex items-center justify-between border-b px-3 py-3",
+            variant === "floating" && "cursor-grab touch-none active:cursor-grabbing"
+          )}
+          onPointerDown={startDrag}
+          onMouseDown={startDrag}
+        >
+          <div className="flex items-center gap-1.5">
+            {variant === "floating" && (
+              <GripVertical className="h-4 w-4 text-muted-foreground" />
+            )}
+            <div>
+              <p className="text-sm font-semibold">Inbox</p>
+              <p className="text-[11px] text-muted-foreground">
+                {unreadCount} unread
+                {variant === "floating" ? " · drag to move" : ""}
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-1">
             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={toggleSound}>
@@ -429,17 +564,20 @@ export function NotificationCenter({ variant = "floating" }: { variant?: "floati
       )}
 
       {isCenterOpen && (
-        <div className="fixed inset-0 z-[60] bg-black/20" onClick={closeCenter} />
-      )}
-      {isCenterOpen && (
-        <div className="fixed bottom-4 right-4 z-[65]">{panel}</div>
+        <div
+          className="fixed z-[80]"
+          style={{ left: panelPos.x, top: panelPos.y }}
+        >
+          {panel}
+        </div>
       )}
       <Button
         type="button"
         onClick={() => (isCenterOpen ? closeCenter() : openCenter())}
         className={cn(
-          "fixed bottom-5 right-5 z-[64] h-12 rounded-full px-4 shadow-lg",
-          unreadCount > 0 && "bg-red-600 hover:bg-red-700"
+          "fixed bottom-5 right-5 z-[79] h-12 rounded-full px-4 shadow-lg",
+          unreadCount > 0 && "bg-red-600 hover:bg-red-700",
+          pathname?.startsWith("/guard-live-map") && "bottom-20"
         )}
       >
         <Bell className="mr-2 h-4 w-4" />

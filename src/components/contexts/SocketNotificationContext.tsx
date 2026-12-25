@@ -210,6 +210,11 @@ export function SocketNotificationProvider({ children }: { children: React.React
     setPrefs(nextPrefs)
     soundService.setEnabled(nextPrefs.soundEnabled)
     setNotifications(loadHistory())
+    try {
+      setIsCenterOpen(localStorage.getItem("admin_notification_center_open") === "true")
+    } catch {
+      setIsCenterOpen(false)
+    }
     setHydrated(true)
   }, [])
 
@@ -420,11 +425,21 @@ export function SocketNotificationProvider({ children }: { children: React.React
 
   const openCenter = useCallback((conversationKey?: string) => {
     setIsCenterOpen(true)
+    try {
+      localStorage.setItem("admin_notification_center_open", "true")
+    } catch {
+      // Keep the in-memory open state if storage is unavailable.
+    }
     if (conversationKey) setSelectedConversation(conversationKey)
   }, [])
 
   const closeCenter = useCallback(() => {
     setIsCenterOpen(false)
+    try {
+      localStorage.setItem("admin_notification_center_open", "false")
+    } catch {
+      // Keep the in-memory closed state if storage is unavailable.
+    }
   }, [])
 
   const dismissIncoming = useCallback(() => {
