@@ -307,13 +307,13 @@ export function NotificationCenter({ variant = "floating" }: { variant?: "floati
     <div
       ref={variant === "floating" ? panelRef : undefined}
       className={cn(
-        "flex overflow-hidden border bg-background shadow-2xl",
+        "flex min-h-0 overflow-hidden border bg-background shadow-2xl",
         variant === "page"
           ? "h-[calc(100vh-8rem)] rounded-2xl"
           : "h-[min(70vh,520px)] w-[min(92vw,640px)] rounded-2xl"
       )}
     >
-      <aside className="flex w-[220px] shrink-0 flex-col border-r bg-muted/30">
+      <aside className="flex min-h-0 w-[220px] shrink-0 flex-col overflow-hidden border-r bg-muted/30">
         <div
           className={cn(
             "flex items-center justify-between border-b px-3 py-3",
@@ -355,7 +355,7 @@ export function NotificationCenter({ variant = "floating" }: { variant?: "floati
         </div>
 
         {showSettings ? (
-          <ScrollArea className="flex-1">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <div className="space-y-3 p-3">
               <div className="rounded-xl border bg-background p-3">
                 <div className="flex items-center justify-between gap-2">
@@ -417,9 +417,9 @@ export function NotificationCenter({ variant = "floating" }: { variant?: "floati
                 </div>
               </div>
             </div>
-          </ScrollArea>
+          </div>
         ) : (
-          <ScrollArea className="flex-1">
+          <ScrollArea className="min-h-0 flex-1">
             <div className="space-y-1 p-2">
               {conversations.length === 0 ? (
                 <div className="px-3 py-10 text-center text-xs text-muted-foreground">
@@ -459,7 +459,7 @@ export function NotificationCenter({ variant = "floating" }: { variant?: "floati
         )}
       </aside>
 
-      <section className="flex min-w-0 flex-1 flex-col">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <div className="flex items-center justify-between border-b px-4 py-3">
           <div>
             <p className="text-sm font-semibold">
@@ -477,7 +477,7 @@ export function NotificationCenter({ variant = "floating" }: { variant?: "floati
           )}
         </div>
 
-        <ScrollArea className="flex-1 bg-[radial-gradient(circle_at_top,_rgba(15,23,42,0.04),_transparent_45%)]">
+        <ScrollArea className="min-h-0 flex-1 bg-[radial-gradient(circle_at_top,_rgba(15,23,42,0.04),_transparent_45%)]">
           <div className="space-y-2 p-4">
             {thread.length === 0 ? (
               <div className="flex h-48 flex-col items-center justify-center text-center text-sm text-muted-foreground">
@@ -503,9 +503,11 @@ export function NotificationCenter({ variant = "floating" }: { variant?: "floati
     return panel
   }
 
+  const hideFloatingInbox = pathname?.startsWith("/notifications")
+
   return (
     <>
-      {incomingAlert && prefs.visible[incomingAlert.kind] && (
+      {incomingAlert && prefs.visible[incomingAlert.kind] && !hideFloatingInbox && (
         <div className="pointer-events-none fixed right-4 top-16 z-[70] w-[min(92vw,360px)]">
           <div
             className={cn(
@@ -563,7 +565,7 @@ export function NotificationCenter({ variant = "floating" }: { variant?: "floati
         </div>
       )}
 
-      {isCenterOpen && (
+      {!hideFloatingInbox && isCenterOpen && (
         <div
           className="fixed z-[80]"
           style={{ left: panelPos.x, top: panelPos.y }}
@@ -571,6 +573,7 @@ export function NotificationCenter({ variant = "floating" }: { variant?: "floati
           {panel}
         </div>
       )}
+      {!hideFloatingInbox && (
       <Button
         type="button"
         onClick={() => (isCenterOpen ? closeCenter() : openCenter())}
@@ -588,6 +591,7 @@ export function NotificationCenter({ variant = "floating" }: { variant?: "floati
           </Badge>
         )}
       </Button>
+      )}
     </>
   )
 }

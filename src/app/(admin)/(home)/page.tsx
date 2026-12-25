@@ -8,7 +8,7 @@ import { ClientReviewCard } from "@/components/home/home-client-review";
 import { ClientGuardRequestOverview } from "@/components/home/home-client-guard-request-overview";
 import { Wifi, WifiOff, Users, UserCheck } from "lucide-react";
 import { useRealtimeDashboard } from "@/hooks/useRealTimeDashboard";
-import { SocketProvider, useSocket } from "@/components/contexts/SocketContext";
+import { useSocket } from "@/components/contexts/SocketContext";
 import { PendingCheckouts } from "@/components/home/pending-checkouts";
 import { RecentJobsAndApplications } from "@/components/home/recent-job-applications";
 import { HomeRecentReports } from "@/components/home/home-recent-reports";
@@ -94,9 +94,5 @@ function DashboardContent() {
 }
 
 export default function Page() {
-  return (
-    <SocketProvider>
-      <DashboardContent />
-    </SocketProvider>
-  );
+  return <DashboardContent />;
 }

@@ -20,6 +20,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react"
 
@@ -143,14 +144,45 @@ function normalizeHistoryItem(
   return notification
 }
 
+function notificationFingerprint(item: {
+  kind: NotificationKind
+  title: string
+  message: string
+  data?: Record<string, unknown>
+}) {
+  return `${item.kind}|${item.title}|${item.message}|${item.data?.guard_id ?? ""}`
+}
+
+function isRecentDuplicate(
+  existing: SocketNotification,
+  next: Pick<SocketNotification, "kind" | "title" | "message" | "timestamp" | "data">,
+  windowMs = 20000
+) {
+  return (
+    notificationFingerprint(existing) === notificationFingerprint(next) &&
+    Math.abs(existing.timestamp.getTime() - next.timestamp.getTime()) < windowMs
+  )
+}
+
+function dedupeHistory(items: SocketNotification[]) {
+  const kept: SocketNotification[] = []
+  items.forEach((item) => {
+    if (kept.some((existing) => isRecentDuplicate(existing, item))) return
+    kept.push(item)
+  })
+  return kept
+}
+
 function loadHistory(): SocketNotification[] {
   try {
     const saved = localStorage.getItem(HISTORY_KEY)
     if (!saved) return []
     const parsed = JSON.parse(saved) as Array<Omit<SocketNotification, "timestamp"> & { timestamp: string }>
-    return parsed
-      .map(normalizeHistoryItem)
-      .filter((item): item is SocketNotification => item !== null)
+    return dedupeHistory(
+      parsed
+        .map(normalizeHistoryItem)
+        .filter((item): item is SocketNotification => item !== null)
+    )
   } catch {
     return []
   }
@@ -204,12 +236,15 @@ export function SocketNotificationProvider({ children }: { children: React.React
   const [selectedConversation, setSelectedConversation] = useState<string | null>(null)
   const [apiAvailable, setApiAvailable] = useState(false)
   const [hydrated, setHydrated] = useState(false)
+  const notificationsRef = useRef<SocketNotification[]>([])
 
   useEffect(() => {
     const nextPrefs = loadPrefs()
     setPrefs(nextPrefs)
     soundService.setEnabled(nextPrefs.soundEnabled)
-    setNotifications(loadHistory())
+    const history = loadHistory()
+    notificationsRef.current = history
+    setNotifications(history)
     try {
       setIsCenterOpen(localStorage.getItem("admin_notification_center_open") === "true")
     } catch {
@@ -226,6 +261,7 @@ export function SocketNotificationProvider({ children }: { children: React.React
 
   useEffect(() => {
     if (!hydrated) return
+    notificationsRef.current = notifications
     persistHistory(notifications)
   }, [notifications, hydrated])
 
@@ -235,9 +271,11 @@ export function SocketNotificationProvider({ children }: { children: React.React
       ;[...incoming, ...prev].forEach((item) => {
         if (!map.has(item.id)) map.set(item.id, item)
       })
-      return Array.from(map.values())
-        .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
-        .slice(0, MAX_HISTORY)
+      const merged = dedupeHistory(
+        Array.from(map.values()).sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
+      ).slice(0, MAX_HISTORY)
+      notificationsRef.current = merged
+      return merged
     })
   }, [])
 
@@ -289,10 +327,13 @@ export function SocketNotificationProvider({ children }: { children: React.React
         source: notification.source || "local",
       }
 
-      setNotifications((prev) => {
-        if (prev.some((item) => item.id === next.id)) return prev
-        return [next, ...prev].slice(0, MAX_HISTORY)
-      })
+      const prev = notificationsRef.current
+      if (prev.some((item) => item.id === next.id)) return
+      if (prev.some((item) => isRecentDuplicate(item, next))) return
+
+      const updated = [next, ...prev].slice(0, MAX_HISTORY)
+      notificationsRef.current = updated
+      setNotifications(updated)
 
       const allowed = prefs.visible[kind]
       if (!allowed) return

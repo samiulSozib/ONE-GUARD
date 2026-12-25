@@ -142,6 +142,15 @@ export function SocketProvider({
   const lastLeaveAlertAtRef = React.useRef<Record<number, number>>(
     readStoredMap<number>("admin_notification_leave_alert_at")
   )
+  const addNotificationRef = React.useRef(addNotification)
+  const ingestApiNotificationRef = React.useRef(ingestApiNotification)
+  const prefsRef = React.useRef(prefs)
+  const apiAvailableRef = React.useRef(apiAvailable)
+
+  addNotificationRef.current = addNotification
+  ingestApiNotificationRef.current = ingestApiNotification
+  prefsRef.current = prefs
+  apiAvailableRef.current = apiAvailable
 
   /* ------------------------------------------------------------------------ */
   /* WebSocket / Laravel Echo                                                 */
@@ -248,10 +257,10 @@ export function SocketProvider({
           const lastLeaveAt = lastLeaveAlertAtRef.current[event.guard_id] || 0
           const cooledDown = Date.now() - lastLeaveAt > 5 * 60 * 1000
 
-          if (!apiAvailable && cooledDown) {
+          if (!apiAvailableRef.current && cooledDown) {
             lastLeaveAlertAtRef.current[event.guard_id] = Date.now()
             writeStoredMap("admin_notification_leave_alert_at", lastLeaveAlertAtRef.current)
-            addNotification({
+            addNotificationRef.current({
               type: "admin_guard_left_duty_area",
               kind: "geofence",
               title: `${event.full_name} left the duty area`,
@@ -278,7 +287,7 @@ export function SocketProvider({
     channel.listen(
       ".admin.notification.created",
       (event: AdminInboxItem & { user_id?: number }) => {
-        ingestApiNotification(event)
+        ingestApiNotificationRef.current(event)
       }
     )
 
@@ -307,14 +316,14 @@ export function SocketProvider({
         const previousStatus = lastStatusRef.current[event.guard_id]
         const lastAt = lastStatusAtRef.current[event.guard_id] || 0
         const firstObservation = previousStatus === undefined
-        const statusChanged = !firstObservation && previousStatus !== event.status
+        const statusChanged = !firstObservation && previousStatus !== mappedStatus
         const repeatAllowed =
           !firstObservation &&
-          prefs.repeatStatus &&
-          previousStatus === event.status &&
+          prefsRef.current.repeatStatus &&
+          previousStatus === mappedStatus &&
           Date.now() - lastAt > 60000
 
-        lastStatusRef.current[event.guard_id] = event.status
+        lastStatusRef.current[event.guard_id] = mappedStatus
         writeStoredMap("admin_notification_last_status", lastStatusRef.current)
 
         if (firstObservation) {
@@ -326,11 +335,11 @@ export function SocketProvider({
           lastStatusAtRef.current[event.guard_id] = Date.now()
           writeStoredMap("admin_notification_last_status_at", lastStatusAtRef.current)
 
-          addNotification({
+          addNotificationRef.current({
             type: "status",
             kind: "status",
-            title: `${event.full_name} is ${event.status}`,
-            message: `${event.full_name} is now ${event.status}.`,
+            title: `${event.full_name} is ${mappedStatus}`,
+            message: `${event.full_name} is now ${mappedStatus}.`,
             data: {
               ...(event as unknown as Record<string, unknown>),
               category: "status",
@@ -356,7 +365,7 @@ export function SocketProvider({
 
       setIsConnected(true)
 
-      addNotification({
+      addNotificationRef.current({
         type: "connection",
         kind: "connection",
         title: "Live tracking connected",
@@ -377,7 +386,7 @@ export function SocketProvider({
 
       setIsConnected(false)
 
-      addNotification({
+      addNotificationRef.current({
         type: "connection",
         kind: "connection",
         title: "Live tracking disconnected",
@@ -401,7 +410,7 @@ export function SocketProvider({
 
       setIsConnected(false)
 
-      addNotification({
+      addNotificationRef.current({
         type: "connection",
         kind: "connection",
         title: "Live tracking error",
@@ -480,13 +489,7 @@ export function SocketProvider({
         "live-tracking"
       )
     }
-  }, [
-    dispatch,
-    addNotification,
-    ingestApiNotification,
-    prefs.repeatStatus,
-    apiAvailable,
-  ])
+  }, [dispatch])
 
   /* ------------------------------------------------------------------------ */
   /* Derived Values                                                           */
