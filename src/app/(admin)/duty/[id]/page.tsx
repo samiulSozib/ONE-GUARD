@@ -66,9 +66,11 @@ import {
     deleteDuty,
     updateDutyWorkflowStatus,
     clearCurrentDuty,
+    updateDuty,
 } from '@/store/slices/dutySlice';
 import SweetAlertService from '@/lib/sweetAlert';
 import { DutyEditForm } from '@/components/duty/duty-edit-form';
+import { EditDetailsDialog } from '@/components/shared/edit-details-dialog';
 import Swal from 'sweetalert2';
 import { Duty, DutyParams } from '@/app/types/duty';
 import { cn } from '@/lib/utils';
@@ -239,6 +241,7 @@ export default function DutyViewPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [editDialogOpen, setEditDialogOpen] = useState(false);
+    const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
     const [isUpdating, setIsUpdating] = useState(false);
     const [activeTab, setActiveTab] = useState("details");
@@ -579,11 +582,19 @@ export default function DutyViewPage() {
                 <div className="flex items-center gap-2 flex-wrap">
                     <Button
                         variant="outline"
+                        onClick={() => setDetailsDialogOpen(true)}
+                        disabled={isDeleting || isUpdating}
+                    >
+                        <Edit className="mr-2 h-4 w-4" />
+                        Edit details
+                    </Button>
+                    <Button
+                        variant="outline"
                         onClick={() => setEditDialogOpen(true)}
                         disabled={isDeleting || isUpdating}
                     >
                         <Edit className="mr-2 h-4 w-4" />
-                        Edit
+                        Change this shift
                     </Button>
                     <Button
                         variant="destructive"
@@ -1109,6 +1120,31 @@ export default function DutyViewPage() {
                     duty={currentDuty}
                     isOpen={editDialogOpen}
                     onOpenChange={setEditDialogOpen}
+                    onSuccess={loadDuty}
+                />
+            )}
+
+            {currentDuty && (
+                <EditDetailsDialog
+                    open={detailsDialogOpen}
+                    onOpenChange={setDetailsDialogOpen}
+                    heading="Edit shift details"
+                    description="Update the title or notes for this shift. Coverage times and officers stay the same."
+                    title={currentDuty.title}
+                    notes={currentDuty.notes}
+                    showScope={Boolean(currentDuty.duty_schedule_id)}
+                    onSave={async (data) => {
+                        await dispatch(updateDuty({
+                            id: currentDuty.id,
+                            data: {
+                                title: data.title,
+                                notes: data.notes,
+                                apply_scope: currentDuty.duty_schedule_id ? data.apply_scope as "this_duty" | "this_and_future" : "this_duty",
+                                effective_date: data.effective_date,
+                                details_only: true,
+                            },
+                        })).unwrap();
+                    }}
                     onSuccess={loadDuty}
                 />
             )}

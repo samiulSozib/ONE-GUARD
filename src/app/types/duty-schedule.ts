@@ -112,6 +112,7 @@ export interface UpdateDutyScheduleDto {
   metadata?: Record<string, any> | null;
   apply_scope?: 'future' | 'schedule_only';
   effective_date?: string;
+  details_only?: boolean;
 }
 
 export interface DutyScheduleParams {

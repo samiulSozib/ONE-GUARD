@@ -509,6 +509,36 @@ export function DutyScheduleEditForm({
 
     setIsLoading(true);
     try {
+      const normalizeTime = (value?: string | null) => (value ? value.slice(0, 5) : "");
+      const sameValue = (left: unknown, right: unknown) => String(left ?? "") === String(right ?? "");
+      const nextWeekdayGuards = Object.fromEntries(
+        Object.entries(weekdayGuards)
+          .filter(([, value]) => value !== "")
+          .map(([day, value]) => [day, Number(value)])
+      );
+      const operationalUnchanged =
+        sameValue(data.site_id, item.site_id)
+        && sameValue(data.site_location_id || null, item.site_location_id)
+        && sameValue(data.duty_time_type_id || null, item.duty_time_type_id)
+        && sameValue(data.schedule_type, item.schedule_type)
+        && sameValue(data.service_mode, item.service_mode)
+        && sameValue(data.service_mode === 'patrol_visits' ? data.required_visits : null, item.required_visits)
+        && sameValue(data.start_date, item.start_date)
+        && sameValue(data.is_open_ended ? null : data.end_date || null, item.end_date)
+        && Boolean(data.is_open_ended) === Boolean(item.is_open_ended)
+        && sameValue(data.schedule_type === 'recurring' ? data.recurrence_frequency : null, item.recurrence_frequency)
+        && sameValue(data.schedule_type === 'recurring' ? (data.recurrence_interval || 1) : null, item.recurrence_interval)
+        && JSON.stringify(data.schedule_type === 'recurring' && data.recurrence_frequency === 'weekly' ? data.recurrence_days || [] : null)
+          === JSON.stringify(item.recurrence_days)
+        && normalizeTime(data.start_time) === normalizeTime(item.start_time)
+        && normalizeTime(data.end_time) === normalizeTime(item.end_time)
+        && sameValue(data.guards_required, item.guards_required)
+        && JSON.stringify(nextWeekdayGuards) === JSON.stringify(item.weekday_guards_required || {})
+        && sameValue(data.required_hours || 0, item.required_hours)
+        && normalizeTime(data.mandatory_check_in_time) === normalizeTime(item.mandatory_check_in_time)
+        && sameValue(data.status, item.status)
+        && Boolean(data.is_active) === Boolean(item.is_active);
+
       const submitData: UpdateDutyScheduleDto = {
         site_id: data.site_id,
         site_location_id: data.site_location_id || null,
@@ -530,11 +560,7 @@ export function DutyScheduleEditForm({
         start_time: data.start_time,
         end_time: data.end_time,
         guards_required: data.guards_required,
-        weekday_guards_required: Object.fromEntries(
-          Object.entries(weekdayGuards)
-            .filter(([, value]) => value !== "")
-            .map(([day, value]) => [day, Number(value)])
-        ),
+        weekday_guards_required: nextWeekdayGuards,
         required_hours: data.required_hours || 0,
         guard_pay_basis: data.guard_pay_basis || null,
         guard_pay_rate:
@@ -545,8 +571,9 @@ export function DutyScheduleEditForm({
         status: data.status,
         is_active: data.is_active,
         notes: data.notes?.trim() || null,
-        apply_scope: 'future',
+        apply_scope: operationalUnchanged ? 'schedule_only' : 'future',
         effective_date: effectiveDate,
+        details_only: operationalUnchanged,
       };
 
       const result = await dispatch(updateDutySchedule({

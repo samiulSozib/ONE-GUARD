@@ -93,6 +93,7 @@ export type DutyEditScope = "this_duty" | "this_and_future";
 export interface UpdateDutyDto extends Partial<Duty> {
   apply_scope?: DutyEditScope;
   effective_date?: string;
+  details_only?: boolean;
 }
 
 export interface TwelveHourFallbackDto {

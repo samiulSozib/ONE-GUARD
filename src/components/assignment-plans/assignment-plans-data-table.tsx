@@ -69,6 +69,8 @@ import {
 
 import { DeleteDialog } from "../shared/delete-dialog";
 import { PlanAction, PlanActionDialog } from "./plan-action-dialog";
+import { EditDetailsDialog } from "@/components/shared/edit-details-dialog";
+import { assignmentPlanService } from "@/service/scheduling.service";
 import SweetAlertService from "@/lib/sweetAlert";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -182,6 +184,8 @@ export function AssignmentPlansDataTable({
   const [planActionOpen, setPlanActionOpen] = useState(false);
   const [planAction, setPlanAction] = useState<PlanAction | null>(null);
   const [planForAction, setPlanForAction] = useState<GuardAssignmentPlan | null>(null);
+  const [detailsPlan, setDetailsPlan] = useState<GuardAssignmentPlan | null>(null);
+  const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
 
   const openPlanAction = (plan: GuardAssignmentPlan, action: PlanAction) => {
     setPlanForAction(plan);
@@ -1364,6 +1368,16 @@ export function AssignmentPlansDataTable({
                                 </DropdownMenuItem>
                               )}
 
+                              <DropdownMenuItem
+                                onClick={() => {
+                                  setDetailsPlan(plan);
+                                  setDetailsDialogOpen(true);
+                                }}
+                              >
+                                <Pencil className="mr-2 h-4 w-4" />
+                                Edit notes
+                              </DropdownMenuItem>
+
                               {onEditClick && (
                                 <DropdownMenuItem
                                   onClick={() =>
@@ -1573,6 +1587,36 @@ export function AssignmentPlansDataTable({
         title="Delete Assignment Plan"
         description="Are you sure you want to delete this assignment plan? This action cannot be undone."
       />
+
+      {detailsPlan && (
+        <EditDetailsDialog
+          open={detailsDialogOpen}
+          onOpenChange={(open) => {
+            setDetailsDialogOpen(open);
+            if (!open) setDetailsPlan(null);
+          }}
+          heading="Edit plan notes"
+          description="Update the roster notes. Officer coverage and generated assignments stay the same."
+          helperText="This updates plan notes only. Use Edit plan when officers, dates, or weekday coverage must change."
+          title={detailsPlan.duty_schedule?.title || "Assignment plan"}
+          notes={detailsPlan.notes}
+          showTitle={false}
+          showScope={false}
+          onSave={async (data) => {
+            await assignmentPlanService.updatePlan(detailsPlan.id, {
+              notes: data.notes,
+              apply_scope: "plan_only",
+              details_only: true,
+            });
+          }}
+          onSuccess={() => {
+            dispatch(fetchAssignmentPlans({
+              page: filters.page,
+              per_page: filters.per_page,
+            }));
+          }}
+        />
+      )}
 
       <PlanActionDialog
         plan={planForAction}

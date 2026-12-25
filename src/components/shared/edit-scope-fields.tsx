@@ -49,7 +49,7 @@ export function EditScopeFields({
             <span>
               <span className="font-medium">This shift and future shifts</span>
               <span className="block text-xs text-muted-foreground">
-                Update the schedule from the effective date and rewrite unstarted future shifts.
+                Update this shift and later unstarted shifts. Coverage rewrites only when times, site, or headcount change.
               </span>
             </span>
           </label>

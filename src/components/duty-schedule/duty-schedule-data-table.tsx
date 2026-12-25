@@ -87,6 +87,8 @@ import {
   ScheduleChangeAction,
   ScheduleChangeDialog,
 } from '@/components/duty-schedule/schedule-change-dialog';
+import { EditDetailsDialog } from "@/components/shared/edit-details-dialog";
+import { dutyScheduleService } from "@/service/duty-schedule.service";
 
 // Schedule type labels
 const scheduleTypeLabels: Record<string, string> = {
@@ -261,7 +263,9 @@ export function DutyScheduleDataTable({ onAddClick }: DutyScheduleDataTableProps
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<DutySchedule | null>(null);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<DutySchedule | null>(null);
+  const [detailsItem, setDetailsItem] = useState<DutySchedule | null>(null);
   const [showDialogOpen, setShowDialogOpen] = useState(false);
   const [itemToShow, setItemToShow] = useState<number | null>(null);
   const [changeSchedule, setChangeSchedule] = useState<DutySchedule | null>(null);
@@ -972,6 +976,16 @@ export function DutyScheduleDataTable({ onAddClick }: DutyScheduleDataTableProps
                                 <Eye className="mr-2 h-3 w-3 sm:h-4 sm:w-4 text-blue-500" />
                                 View details
                               </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => {
+                                  setDetailsItem(item);
+                                  setDetailsDialogOpen(true);
+                                }}
+                                className="hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-lg cursor-pointer text-xs sm:text-sm"
+                              >
+                                <Pencil className="mr-2 h-3 w-3 sm:h-4 sm:w-4 text-amber-500" />
+                                Edit details
+                              </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => handleEdit(item)} className="hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-lg cursor-pointer text-xs sm:text-sm">
                                 <Pencil className="mr-2 h-3 w-3 sm:h-4 sm:w-4 text-amber-500" />
                                 Change from date
@@ -1106,6 +1120,35 @@ export function DutyScheduleDataTable({ onAddClick }: DutyScheduleDataTableProps
           item={selectedItem}
           isOpen={editDialogOpen}
           onOpenChange={setEditDialogOpen}
+          onSuccess={() => {
+            dispatch(fetchDutySchedules(buildScheduleFetchParams()));
+          }}
+        />
+      )}
+
+      {detailsItem && (
+        <EditDetailsDialog
+          open={detailsDialogOpen}
+          onOpenChange={(open) => {
+            setDetailsDialogOpen(open);
+            if (!open) setDetailsItem(null);
+          }}
+          heading="Edit schedule details"
+          description="Update the standing title, description, or notes. Coverage times and headcount stay the same."
+          title={detailsItem.title}
+          notes={detailsItem.notes}
+          extraDescription={detailsItem.description}
+          showDescription
+          onSave={async (data) => {
+            await dutyScheduleService.updateDutySchedule(detailsItem.id, {
+              title: data.title,
+              description: data.description,
+              notes: data.notes,
+              apply_scope: data.apply_scope === "future" ? "future" : "schedule_only",
+              effective_date: data.effective_date,
+              details_only: true,
+            });
+          }}
           onSuccess={() => {
             dispatch(fetchDutySchedules(buildScheduleFetchParams()));
           }}

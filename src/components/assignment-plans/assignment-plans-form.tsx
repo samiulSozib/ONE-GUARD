@@ -797,6 +797,32 @@ export function AssignmentPlansForm({
         })
       );
 
+    const currentGuards = (plan?.guards || [])
+      .filter((row) => row.is_active)
+      .map((row) => ({
+        guard_id: row.guard_id,
+        weekdays: [...(row.weekdays || [])].sort((a, b) => a - b),
+      }))
+      .sort((a, b) => a.guard_id - b.guard_id);
+    const submittedGuards = [...normalizedGuards]
+      .map((row) => ({
+        guard_id: row.guard_id,
+        weekdays: [...row.weekdays].sort((a, b) => a - b),
+      }))
+      .sort((a, b) => a.guard_id - b.guard_id);
+    const notesOnly =
+      isEditMode &&
+      Boolean(plan) &&
+      String(formData.duty_schedule_id) === String(plan?.duty_schedule_id) &&
+      formData.start_date === (plan?.start_date || "").slice(0, 10) &&
+      Boolean(formData.is_open_ended) === Boolean(plan?.is_open_ended) &&
+      (formData.is_open_ended
+        ? true
+        : (formData.end_date || "") === ((plan?.end_date || "").slice(0, 10))) &&
+      formData.status === plan?.status &&
+      Boolean(formData.is_active) === Boolean(plan?.is_active) &&
+      JSON.stringify(submittedGuards) === JSON.stringify(currentGuards);
+
     const payload = {
       duty_schedule_id:
         parseInt(
@@ -831,12 +857,17 @@ export function AssignmentPlansForm({
 
       apply_scope:
         isEditMode
-          ? "future" as const
+          ? (notesOnly ? "plan_only" as const : "future" as const)
           : undefined,
 
       effective_date:
         isEditMode
           ? effectiveDate
+          : undefined,
+
+      details_only:
+        isEditMode
+          ? notesOnly
           : undefined,
     };
 

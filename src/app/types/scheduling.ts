@@ -567,6 +567,7 @@ export interface UpdateAssignmentPlanDto {
 
   apply_scope?: 'future' | 'plan_only';
   effective_date?: string;
+  details_only?: boolean;
 }
 
 // ============================================

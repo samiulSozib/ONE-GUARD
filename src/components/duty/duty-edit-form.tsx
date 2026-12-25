@@ -446,7 +446,25 @@ export function DutyEditForm({
         try {
             const serviceMode = data.service_mode || 'continuous_shift'
 
-            const submitData: Partial<Duty> & { apply_scope?: DutyEditScope; effective_date?: string } = {
+            const normalizeDateTime = (value?: string | null) =>
+                value ? value.replace("T", " ").slice(0, 19) : ""
+            const sameValue = (left: unknown, right: unknown) =>
+                String(left ?? "") === String(right ?? "")
+            const operationalUnchanged =
+                sameValue(data.site_id, duty.site_id)
+                && sameValue(data.site_location_id, duty.site_location_id)
+                && sameValue(data.duty_time_type_id, duty.duty_time_type_id)
+                && normalizeDateTime(data.start_datetime) === normalizeDateTime(duty.start_datetime)
+                && normalizeDateTime(data.end_datetime) === normalizeDateTime(duty.end_datetime)
+                && sameValue(data.guards_required, duty.guards_required)
+                && sameValue(data.duty_type, duty.duty_type)
+                && sameValue(serviceMode, duty.service_mode)
+                && sameValue(serviceMode === 'patrol_visits' ? data.required_visits : null, duty.required_visits)
+                && sameValue(data.required_hours, duty.required_hours)
+                && normalizeDateTime(data.mandatory_check_in_time) === normalizeDateTime(duty.mandatory_check_in_time)
+                && sameValue(data.status, duty.status)
+
+            const submitData: Partial<Duty> & { apply_scope?: DutyEditScope; effective_date?: string; details_only?: boolean } = {
                 title: data.title.trim(),
                 site_id: data.site_id,
                 site_location_id: data.site_location_id,
@@ -464,6 +482,7 @@ export function DutyEditForm({
                 status: data.status,
                 apply_scope: duty.duty_schedule_id ? applyScope : "this_duty",
                 effective_date: effectiveDate || undefined,
+                details_only: operationalUnchanged,
             }
 
             const result = await dispatch(updateDuty({

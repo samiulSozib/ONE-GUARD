@@ -90,6 +90,7 @@ import {
   fetchDuties,
   deleteDuty,
   updateDutyWorkflowStatus,
+  updateDuty,
 } from "@/store/slices/dutySlice";
 import {
   Duty,
@@ -108,6 +109,7 @@ import SweetAlertService from "@/lib/sweetAlert";
 import { DutyEditForm } from "./duty-edit-form";
 import { TwelveHourFallbackDialog } from "./twelve-hour-fallback-dialog";
 import { CancelShiftDialog, ShiftAction } from "./cancel-shift-dialog";
+import { EditDetailsDialog } from "@/components/shared/edit-details-dialog";
 import Swal from 'sweetalert2';
 
 // Timezone list from your app
@@ -351,7 +353,9 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [dutyToDelete, setDutyToDelete] = useState<Duty | null>(null);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
   const [selectedDuty, setSelectedDuty] = useState<Duty | null>(null);
+  const [detailsDuty, setDetailsDuty] = useState<Duty | null>(null);
 
   // Filter states
   const [clientFilter, setClientFilter] = useState("all");
@@ -1704,6 +1708,16 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
                                 <Eye className="mr-2 h-3 w-3 sm:h-4 sm:w-4 text-blue-500" />
                                 View details
                               </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => {
+                                  setDetailsDuty(duty);
+                                  setDetailsDialogOpen(true);
+                                }}
+                                className="hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-lg cursor-pointer text-xs sm:text-sm"
+                              >
+                                <Pencil className="mr-2 h-3 w-3 sm:h-4 sm:w-4 text-amber-500" />
+                                Edit details
+                              </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => handleEdit(duty)} className="hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-lg cursor-pointer text-xs sm:text-sm">
                                 <Pencil className="mr-2 h-3 w-3 sm:h-4 sm:w-4 text-amber-500" />
                                 Change this shift
@@ -1874,6 +1888,34 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
           duty={selectedDuty}
           isOpen={editDialogOpen}
           onOpenChange={setEditDialogOpen}
+          onSuccess={refreshList}
+        />
+      )}
+
+      {detailsDuty && (
+        <EditDetailsDialog
+          open={detailsDialogOpen}
+          onOpenChange={(open) => {
+            setDetailsDialogOpen(open);
+            if (!open) setDetailsDuty(null);
+          }}
+          heading="Edit shift details"
+          description="Update the title or notes for this shift. Coverage times and officers stay the same."
+          title={detailsDuty.title}
+          notes={detailsDuty.notes}
+          showScope={Boolean(detailsDuty.duty_schedule_id)}
+          onSave={async (data) => {
+            await dispatch(updateDuty({
+              id: detailsDuty.id,
+              data: {
+                title: data.title,
+                notes: data.notes,
+                apply_scope: detailsDuty.duty_schedule_id ? data.apply_scope as "this_duty" | "this_and_future" : "this_duty",
+                effective_date: data.effective_date,
+                details_only: true,
+              },
+            })).unwrap();
+          }}
           onSuccess={refreshList}
         />
       )}
