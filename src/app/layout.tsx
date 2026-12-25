@@ -263,6 +263,7 @@ import { Provider } from "react-redux";
 // Import Socket providers
 import { SocketProvider } from "@/components/contexts/SocketContext";
 import { SocketNotificationProvider } from "@/components/contexts/SocketNotificationContext";
+import { NotificationCenter } from "@/components/notifications/notification-center";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -355,6 +356,7 @@ export default function RootLayout({
                                 {children}
                               </main>
                             </AlertProvider>
+                            <NotificationCenter />
                           </SocketProvider>
                         </SocketNotificationProvider>
                       </SidebarInset>

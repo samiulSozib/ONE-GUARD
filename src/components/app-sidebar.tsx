@@ -29,6 +29,7 @@ import {
   Wallet,
   FileSpreadsheet,
   FileText,
+  Bell,
 } from "lucide-react"
 
 import Link from "next/link"
@@ -188,6 +189,12 @@ const navGroups: NavGroup[] = [
         url: "/guard-live-map",
         icon: MapPin,
         permissions: ["operations.live_tracking"],
+      },
+      {
+        title: "Notifications",
+        url: "/notifications",
+        icon: Bell,
+        permissions: ["operations.live_tracking", "operations.view", "operations.manage"],
       },
       {
         title: "Shift Operations",

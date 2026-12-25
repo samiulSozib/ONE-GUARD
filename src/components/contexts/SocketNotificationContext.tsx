@@ -1,154 +1,464 @@
-// contexts/SocketNotificationContext.tsx
+"use client"
 
-'use client';
-
-import { soundService } from '@/lib/soundService';
-import React, { createContext, useCallback, useContext, useState } from 'react';
-import { toast } from 'sonner';
+import {
+  adminNotificationService,
+  AdminInboxItem,
+} from "@/service/adminNotification.service"
+import { soundService } from "@/lib/soundService"
+import {
+  AdminNotificationPrefs,
+  conversationKeyFor,
+  conversationTitleFor,
+  DEFAULT_NOTIFICATION_PREFS,
+  NotificationKind,
+  resolveNotificationKind,
+} from "@/lib/notificationKinds"
+import { useAppSelector } from "@/hooks/useAppSelector"
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react"
 
 export interface SocketNotification {
-  id: string;
-  type: 'location' | 'status' | 'alert' | 'info' | 'warning' | 'success' | 'error';
-  title: string;
-  message: string;
-  timestamp: Date;
-  data?: any;
-  read: boolean;
+  id: string
+  type: string
+  kind: NotificationKind
+  title: string
+  message: string
+  timestamp: Date
+  data?: Record<string, unknown>
+  read: boolean
+  conversationKey: string
+  conversationTitle: string
+  source: "api" | "local"
 }
+
+interface IncomingAlert extends SocketNotification {}
 
 interface SocketNotificationContextType {
-  notifications: SocketNotification[];
-  unreadCount: number;
-  isSoundEnabled: boolean;
-  isNotificationVisible: boolean;
-  addNotification: (notification: Omit<SocketNotification, 'id' | 'timestamp' | 'read'>) => void;
-  markAsRead: (id: string) => void;
-  markAllAsRead: () => void;
-  clearAll: () => void;
-  clearNotification: (id: string) => void;
-  toggleSound: () => void;
-  toggleNotificationVisibility: () => void;
-  showNotifications: () => void;
-  hideNotifications: () => void;
+  notifications: SocketNotification[]
+  visibleNotifications: SocketNotification[]
+  unreadCount: number
+  isSoundEnabled: boolean
+  isNotificationVisible: boolean
+  prefs: AdminNotificationPrefs
+  isCenterOpen: boolean
+  incomingAlert: IncomingAlert | null
+  apiAvailable: boolean
+  addNotification: (
+    notification: Omit<SocketNotification, "id" | "timestamp" | "read" | "kind" | "conversationKey" | "conversationTitle" | "source"> & {
+      kind?: NotificationKind
+      conversationKey?: string
+      conversationTitle?: string
+      source?: "api" | "local"
+      id?: string
+      timestamp?: Date
+      read?: boolean
+    }
+  ) => void
+  ingestApiNotification: (item: AdminInboxItem | Record<string, unknown>) => void
+  markAsRead: (id: string) => void
+  markConversationRead: (conversationKey: string) => void
+  markAllAsRead: () => void
+  clearAll: () => void
+  clearNotification: (id: string) => void
+  toggleSound: () => void
+  toggleNotificationVisibility: () => void
+  showNotifications: () => void
+  hideNotifications: () => void
+  setKindVisible: (kind: NotificationKind, visible: boolean) => void
+  setKindSound: (kind: NotificationKind, enabled: boolean) => void
+  setRepeatStatus: (enabled: boolean) => void
+  openCenter: (conversationKey?: string) => void
+  closeCenter: () => void
+  dismissIncoming: () => void
+  selectedConversation: string | null
+  setSelectedConversation: (key: string | null) => void
+  previewKindSound: (kind: NotificationKind) => void
 }
 
-const SocketNotificationContext = createContext<SocketNotificationContextType | undefined>(undefined);
+const HISTORY_KEY = "admin_notification_history"
+const PREFS_KEY = "admin_notification_prefs"
+const MAX_HISTORY = 300
+
+const SocketNotificationContext = createContext<SocketNotificationContextType | undefined>(undefined)
+
+function loadPrefs(): AdminNotificationPrefs {
+  try {
+    const saved = localStorage.getItem(PREFS_KEY)
+    if (!saved) {
+      return {
+        ...DEFAULT_NOTIFICATION_PREFS,
+        soundEnabled: soundService.loadSettings(),
+      }
+    }
+    const parsed = JSON.parse(saved) as Partial<AdminNotificationPrefs>
+    return {
+      ...DEFAULT_NOTIFICATION_PREFS,
+      ...parsed,
+      sounds: { ...DEFAULT_NOTIFICATION_PREFS.sounds, ...(parsed.sounds || {}) },
+      visible: { ...DEFAULT_NOTIFICATION_PREFS.visible, ...(parsed.visible || {}) },
+    }
+  } catch {
+    return DEFAULT_NOTIFICATION_PREFS
+  }
+}
+
+function normalizeHistoryItem(
+  item: Omit<SocketNotification, "timestamp"> & { timestamp: string | Date }
+): SocketNotification | null {
+  const title = String(item.title || "")
+  const type = String(item.type || "")
+  if (type === "location" || title.includes("Location Update")) {
+    return null
+  }
+
+  const data = (item.data || {}) as Record<string, unknown>
+  const kind =
+    item.kind ||
+    resolveNotificationKind(
+      type,
+      typeof data.category === "string" ? data.category : null
+    )
+  const notification: SocketNotification = {
+    ...item,
+    type,
+    kind,
+    title,
+    message: String(item.message || ""),
+    timestamp: new Date(item.timestamp),
+    data,
+    read: Boolean(item.read),
+    conversationKey: "",
+    conversationTitle: "",
+    source: item.source || "local",
+  }
+  notification.conversationKey = item.conversationKey || conversationKeyFor(notification)
+  notification.conversationTitle =
+    item.conversationTitle || conversationTitleFor(notification)
+  return notification
+}
+
+function loadHistory(): SocketNotification[] {
+  try {
+    const saved = localStorage.getItem(HISTORY_KEY)
+    if (!saved) return []
+    const parsed = JSON.parse(saved) as Array<Omit<SocketNotification, "timestamp"> & { timestamp: string }>
+    return parsed
+      .map(normalizeHistoryItem)
+      .filter((item): item is SocketNotification => item !== null)
+  } catch {
+    return []
+  }
+}
+
+function persistHistory(items: SocketNotification[]) {
+  localStorage.setItem(
+    HISTORY_KEY,
+    JSON.stringify(
+      items.slice(0, MAX_HISTORY).map((item) => ({
+        ...item,
+        timestamp: item.timestamp.toISOString(),
+      }))
+    )
+  )
+}
+
+function fromApiItem(item: AdminInboxItem | Record<string, unknown>): SocketNotification {
+  const data = ((item as AdminInboxItem).data || {}) as Record<string, unknown>
+  const type = String((item as AdminInboxItem).type || "other")
+  const kind = resolveNotificationKind(type, typeof data.category === "string" ? data.category : null)
+  const created = (item as AdminInboxItem).created_at
+    ? new Date(String((item as AdminInboxItem).created_at))
+    : new Date()
+
+  const notification: SocketNotification = {
+    id: `api-${(item as AdminInboxItem).id}`,
+    type,
+    kind,
+    title: String((item as AdminInboxItem).title || "Notification"),
+    message: String((item as AdminInboxItem).message || ""),
+    timestamp: created,
+    data,
+    read: Boolean((item as AdminInboxItem).is_read),
+    conversationKey: "",
+    conversationTitle: "",
+    source: "api",
+  }
+
+  notification.conversationKey = conversationKeyFor(notification)
+  notification.conversationTitle = conversationTitleFor(notification)
+  return notification
+}
 
 export function SocketNotificationProvider({ children }: { children: React.ReactNode }) {
-  const [notifications, setNotifications] = useState<SocketNotification[]>([]);
-  const [isSoundEnabled, setIsSoundEnabled] = useState(() => soundService.loadSettings());
-  const [isNotificationVisible, setIsNotificationVisible] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem('socket_notification_visibility');
-      return saved !== null ? saved === 'true' : true;
-    } catch (e) {
-      return true;
+  const userId = useAppSelector((state) => state.auth.user?.id)
+  const [notifications, setNotifications] = useState<SocketNotification[]>([])
+  const [prefs, setPrefs] = useState<AdminNotificationPrefs>(DEFAULT_NOTIFICATION_PREFS)
+  const [isCenterOpen, setIsCenterOpen] = useState(false)
+  const [incomingAlert, setIncomingAlert] = useState<IncomingAlert | null>(null)
+  const [selectedConversation, setSelectedConversation] = useState<string | null>(null)
+  const [apiAvailable, setApiAvailable] = useState(false)
+  const [hydrated, setHydrated] = useState(false)
+
+  useEffect(() => {
+    const nextPrefs = loadPrefs()
+    setPrefs(nextPrefs)
+    soundService.setEnabled(nextPrefs.soundEnabled)
+    setNotifications(loadHistory())
+    setHydrated(true)
+  }, [])
+
+  useEffect(() => {
+    if (!hydrated) return
+    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs))
+    soundService.setEnabled(prefs.soundEnabled)
+  }, [prefs, hydrated])
+
+  useEffect(() => {
+    if (!hydrated) return
+    persistHistory(notifications)
+  }, [notifications, hydrated])
+
+  const mergeNotifications = useCallback((incoming: SocketNotification[]) => {
+    setNotifications((prev) => {
+      const map = new Map<string, SocketNotification>()
+      ;[...incoming, ...prev].forEach((item) => {
+        if (!map.has(item.id)) map.set(item.id, item)
+      })
+      return Array.from(map.values())
+        .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
+        .slice(0, MAX_HISTORY)
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!hydrated) return
+
+    let cancelled = false
+
+    adminNotificationService
+      .list({ per_page: 100 })
+      .then((body) => {
+        if (cancelled) return
+        setApiAvailable(true)
+        mergeNotifications((body.items || []).map(fromApiItem))
+      })
+      .catch(() => {
+        if (!cancelled) setApiAvailable(false)
+      })
+
+    return () => {
+      cancelled = true
     }
-  });
+  }, [hydrated, mergeNotifications])
 
-  // Save visibility preference
-  const setVisibilityPreference = useCallback((visible: boolean) => {
-    localStorage.setItem('socket_notification_visibility', String(visible));
-    setIsNotificationVisible(visible);
-  }, []);
+  const addNotification = useCallback<SocketNotificationContextType["addNotification"]>(
+    (notification) => {
+      const kind =
+        notification.kind ||
+        resolveNotificationKind(
+          notification.type,
+          typeof notification.data?.category === "string"
+            ? String(notification.data.category)
+            : null
+        )
 
-  const addNotification = useCallback((notification: Omit<SocketNotification, 'id' | 'timestamp' | 'read'>) => {
-    const newNotification: SocketNotification = {
-      ...notification,
-      id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      timestamp: new Date(),
-      read: false,
-    };
+      const next: SocketNotification = {
+        id: notification.id || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+        type: notification.type,
+        kind,
+        title: notification.title,
+        message: notification.message,
+        timestamp: notification.timestamp || new Date(),
+        data: notification.data,
+        read: notification.read ?? false,
+        conversationKey: notification.conversationKey || conversationKeyFor({ ...notification, kind }),
+        conversationTitle:
+          notification.conversationTitle ||
+          conversationTitleFor({ ...notification, kind }),
+        source: notification.source || "local",
+      }
 
-    setNotifications(prev => [newNotification, ...prev]);
+      setNotifications((prev) => {
+        if (prev.some((item) => item.id === next.id)) return prev
+        return [next, ...prev].slice(0, MAX_HISTORY)
+      })
 
-    // Limit notifications to 50
-    setNotifications(prev => prev.slice(0, 50));
+      const allowed = prefs.visible[kind]
+      if (!allowed) return
 
-    // Show toast if notifications are visible
-    if (isNotificationVisible) {
-      const toastMap: Record<string, (message: any, data?: any) => string | number> = {
-        success: toast.success,
-        error: toast.error,
-        warning: toast.warning,
-        info: toast.info,
-        alert: toast.warning,
-      };
+      if (prefs.soundEnabled && prefs.sounds[kind]) {
+        soundService.playKind(kind)
+      }
 
-      const toastFn = toastMap[notification.type] || toast.info;
+      setIncomingAlert(next)
+    },
+    [prefs]
+  )
 
-      toastFn(notification.title, {
-        description: notification.message,
-        duration: 4000,
-      });
-    }
+  const ingestApiNotification = useCallback(
+    (item: AdminInboxItem | Record<string, unknown>) => {
+      const userValue = (item as { user_id?: number }).user_id
+      if (userId && userValue && Number(userValue) !== Number(userId)) {
+        return
+      }
+      addNotification(fromApiItem(item as AdminInboxItem))
+    },
+    [addNotification, userId]
+  )
 
-    // Play sound if enabled
-    if (isSoundEnabled) {
-      soundService.playNotification();
-    }
-  }, [isNotificationVisible, isSoundEnabled]);
+  useEffect(() => {
+    if (!incomingAlert) return
+    if (incomingAlert.kind === "sos") return
+    const timer = window.setTimeout(() => setIncomingAlert(null), 6000)
+    return () => window.clearTimeout(timer)
+  }, [incomingAlert])
 
   const markAsRead = useCallback((id: string) => {
-    setNotifications(prev =>
-      prev.map(notif =>
-        notif.id === id ? { ...notif, read: true } : notif
+    setNotifications((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, read: true } : item))
+    )
+    if (id.startsWith("api-") && apiAvailable) {
+      const numericId = Number(id.replace("api-", ""))
+      if (Number.isFinite(numericId)) {
+        void adminNotificationService.markRead(numericId).catch(() => undefined)
+      }
+    }
+  }, [apiAvailable])
+
+  const markConversationRead = useCallback(
+    (conversationKey: string) => {
+      setNotifications((prev) =>
+        prev.map((item) =>
+          item.conversationKey === conversationKey ? { ...item, read: true } : item
+        )
       )
-    );
-  }, []);
+      if (apiAvailable) {
+        void adminNotificationService.markConversationRead(conversationKey).catch(() => undefined)
+      }
+    },
+    [apiAvailable]
+  )
 
   const markAllAsRead = useCallback(() => {
-    setNotifications(prev =>
-      prev.map(notif => ({ ...notif, read: true }))
-    );
-  }, []);
+    setNotifications((prev) => prev.map((item) => ({ ...item, read: true })))
+    if (apiAvailable) {
+      void adminNotificationService.markAllRead().catch(() => undefined)
+    }
+  }, [apiAvailable])
 
   const clearAll = useCallback(() => {
-    setNotifications([]);
-  }, []);
+    setNotifications([])
+  }, [])
 
   const clearNotification = useCallback((id: string) => {
-    setNotifications(prev => prev.filter(notif => notif.id !== id));
-  }, []);
+    setNotifications((prev) => prev.filter((item) => item.id !== id))
+  }, [])
 
   const toggleSound = useCallback(() => {
-    const newState = !isSoundEnabled;
-    setIsSoundEnabled(newState);
-    soundService.setEnabled(newState);
-  }, [isSoundEnabled]);
+    setPrefs((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+  }, [])
 
   const toggleNotificationVisibility = useCallback(() => {
-    const newVisibility = !isNotificationVisible;
-    setVisibilityPreference(newVisibility);
-
-    toast.info(
-      newVisibility ? 'Notifications enabled' : 'Notifications muted',
-      {
-        duration: 2000,
-        icon: newVisibility ? '🔔' : '🔕',
+    setPrefs((prev) => {
+      const nextVisible = !Object.values(prev.visible).some(Boolean)
+      return {
+        ...prev,
+        visible: {
+          sos: nextVisible,
+          geofence: nextVisible,
+          status: nextVisible,
+          connection: nextVisible,
+          other: nextVisible,
+        },
       }
-    );
-  }, [isNotificationVisible, setVisibilityPreference]);
+    })
+  }, [])
 
   const showNotifications = useCallback(() => {
-    setVisibilityPreference(true);
-  }, [setVisibilityPreference]);
+    setPrefs((prev) => ({
+      ...prev,
+      visible: { ...prev.visible, sos: true, geofence: true, status: true, other: true },
+    }))
+  }, [])
 
   const hideNotifications = useCallback(() => {
-    setVisibilityPreference(false);
-  }, [setVisibilityPreference]);
+    setPrefs((prev) => ({
+      ...prev,
+      visible: {
+        sos: false,
+        geofence: false,
+        status: false,
+        connection: false,
+        other: false,
+      },
+    }))
+  }, [])
 
-  const unreadCount = notifications.filter(n => !n.read).length;
+  const setKindVisible = useCallback((kind: NotificationKind, visible: boolean) => {
+    setPrefs((prev) => ({
+      ...prev,
+      visible: { ...prev.visible, [kind]: visible },
+    }))
+  }, [])
+
+  const setKindSound = useCallback((kind: NotificationKind, enabled: boolean) => {
+    setPrefs((prev) => ({
+      ...prev,
+      sounds: { ...prev.sounds, [kind]: enabled },
+    }))
+  }, [])
+
+  const setRepeatStatus = useCallback((enabled: boolean) => {
+    setPrefs((prev) => ({ ...prev, repeatStatus: enabled }))
+  }, [])
+
+  const openCenter = useCallback((conversationKey?: string) => {
+    setIsCenterOpen(true)
+    if (conversationKey) setSelectedConversation(conversationKey)
+  }, [])
+
+  const closeCenter = useCallback(() => {
+    setIsCenterOpen(false)
+  }, [])
+
+  const dismissIncoming = useCallback(() => {
+    setIncomingAlert(null)
+  }, [])
+
+  const previewKindSound = useCallback((kind: NotificationKind) => {
+    soundService.playKind(kind, true)
+  }, [])
+
+  const visibleNotifications = useMemo(
+    () => notifications.filter((item) => prefs.visible[item.kind]),
+    [notifications, prefs.visible]
+  )
+
+  const unreadCount = visibleNotifications.filter((item) => !item.read).length
+  const isNotificationVisible = Object.values(prefs.visible).some(Boolean)
 
   return (
     <SocketNotificationContext.Provider
       value={{
         notifications,
+        visibleNotifications,
         unreadCount,
-        isSoundEnabled,
+        isSoundEnabled: prefs.soundEnabled,
         isNotificationVisible,
+        prefs,
+        isCenterOpen,
+        incomingAlert,
+        apiAvailable,
         addNotification,
+        ingestApiNotification,
         markAsRead,
+        markConversationRead,
         markAllAsRead,
         clearAll,
         clearNotification,
@@ -156,17 +466,26 @@ export function SocketNotificationProvider({ children }: { children: React.React
         toggleNotificationVisibility,
         showNotifications,
         hideNotifications,
+        setKindVisible,
+        setKindSound,
+        setRepeatStatus,
+        openCenter,
+        closeCenter,
+        dismissIncoming,
+        selectedConversation,
+        setSelectedConversation,
+        previewKindSound,
       }}
     >
       {children}
     </SocketNotificationContext.Provider>
-  );
+  )
 }
 
 export function useSocketNotifications() {
-  const context = useContext(SocketNotificationContext);
+  const context = useContext(SocketNotificationContext)
   if (context === undefined) {
-    throw new Error('useSocketNotifications must be used within a SocketNotificationProvider');
+    throw new Error("useSocketNotifications must be used within a SocketNotificationProvider")
   }
-  return context;
+  return context
 }

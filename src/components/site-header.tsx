@@ -120,12 +120,11 @@ export function SiteHeader() {
             )}
           </Button>
 
-          <div className="hidden sm:flex items-center gap-1">
-            {/* Socket Notification Bell */}
+          <div className="flex items-center gap-1">
             <SocketNotificationBell />
             <Separator
               orientation="vertical"
-              className="mx-1 data-[orientation=vertical]:h-4"
+              className="mx-1 hidden data-[orientation=vertical]:h-4 sm:block"
             />
           </div>
 

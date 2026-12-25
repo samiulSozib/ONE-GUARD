@@ -14,6 +14,7 @@ import echo, {
   LocationUpdateEvent,
   StatusChangeEvent,
 } from "@/lib/echo"
+import { AdminInboxItem } from "@/service/adminNotification.service"
 
 import { useAppDispatch } from "@/hooks/useAppDispatch"
 import { useAppSelector } from "@/hooks/useAppSelector"
@@ -65,6 +66,24 @@ const mapStatus = (
   }
 }
 
+function readStoredMap<T>(key: string): Record<number, T> {
+  if (typeof window === "undefined") return {}
+  try {
+    const saved = localStorage.getItem(key)
+    return saved ? (JSON.parse(saved) as Record<number, T>) : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeStoredMap(key: string, value: Record<number, unknown>) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // Ignore storage failures; in-memory tracking still works for this session.
+  }
+}
+
 const formatDistance = (
   distance: number | null | undefined
 ): string => {
@@ -106,8 +125,23 @@ export function SocketProvider({
 
   const {
     addNotification,
-    isNotificationVisible,
+    ingestApiNotification,
+    prefs,
+    apiAvailable,
   } = useSocketNotifications()
+
+  const lastStatusRef = React.useRef<Record<number, string>>(
+    readStoredMap<string>("admin_notification_last_status")
+  )
+  const lastStatusAtRef = React.useRef<Record<number, number>>(
+    readStoredMap<number>("admin_notification_last_status_at")
+  )
+  const outsideRef = React.useRef<Record<number, boolean>>(
+    readStoredMap<boolean>("admin_notification_outside")
+  )
+  const lastLeaveAlertAtRef = React.useRef<Record<number, number>>(
+    readStoredMap<number>("admin_notification_leave_alert_at")
+  )
 
   /* ------------------------------------------------------------------------ */
   /* WebSocket / Laravel Echo                                                 */
@@ -195,78 +229,44 @@ export function SocketProvider({
           })
         )
 
-        /* ------------------------------------------------------------------ */
-        /* Standard realtime notification                                     */
-        /* ------------------------------------------------------------------ */
-
-        if (isNotificationVisible) {
-          let locationMessage = ""
-
-          if (
-            event.duty_location_match === true
-          ) {
-            locationMessage =
-              "inside assigned duty geofence"
-          } else if (
-            event.duty_location_match === false
-          ) {
-            locationMessage =
-              distance !== null
-                ? `${formatDistance(
-                  distance
-                )} from assigned post`
-                : "outside assigned duty geofence"
-          } else {
-            locationMessage =
-              "location updated"
-          }
-
-          addNotification({
-            type: "location",
-
-            title: `📍 ${event.full_name} Location Update`,
-
-            message: `${event.full_name} is ${isMoving
-              ? "moving"
-              : "stationary"
-              } — ${locationMessage}`,
-
-            data: event,
-          })
+        /*
+         * GPS pings stay on the live map only.
+         * Duty-area alerts fire once when a guard first leaves.
+         */
+        if (event.duty_location_match === true) {
+          outsideRef.current[event.guard_id] = false
+          writeStoredMap("admin_notification_outside", outsideRef.current)
         }
 
-        /* ------------------------------------------------------------------ */
-        /* Geofence Warning                                                   */
-        /* ------------------------------------------------------------------ */
-
-        /**
-         * DO NOT use:
-         *
-         * distance > 100
-         * distance > 250
-         * etc.
-         *
-         * The backend SettingService decides the
-         * allowed radius and sends the authoritative
-         * duty_location_match result.
-         */
         if (
-          event.duty_location_match === false
+          event.duty_location_match === false &&
+          !outsideRef.current[event.guard_id]
         ) {
-          addNotification({
-            type: "warning",
+          outsideRef.current[event.guard_id] = true
+          writeStoredMap("admin_notification_outside", outsideRef.current)
 
-            title: `🚨 ${event.full_name} is outside the assigned geofence`,
+          const lastLeaveAt = lastLeaveAlertAtRef.current[event.guard_id] || 0
+          const cooledDown = Date.now() - lastLeaveAt > 5 * 60 * 1000
 
-            message:
-              distance !== null
-                ? `${formatDistance(
-                  distance
-                )} from assigned post`
-                : "Guard is outside the assigned duty location",
-
-            data: event,
-          })
+          if (!apiAvailable && cooledDown) {
+            lastLeaveAlertAtRef.current[event.guard_id] = Date.now()
+            writeStoredMap("admin_notification_leave_alert_at", lastLeaveAlertAtRef.current)
+            addNotification({
+              type: "admin_guard_left_duty_area",
+              kind: "geofence",
+              title: `${event.full_name} left the duty area`,
+              message:
+                distance !== null
+                  ? `${event.full_name} is ${formatDistance(distance)} from the assigned post.`
+                  : `${event.full_name} is outside the assigned duty location.`,
+              data: {
+                ...(event as unknown as Record<string, unknown>),
+                category: "geofence",
+                conversation_key: `guard:${event.guard_id}`,
+                conversation_title: event.full_name,
+              },
+            })
+          }
         }
       }
     )
@@ -274,6 +274,13 @@ export function SocketProvider({
     /* ---------------------------------------------------------------------- */
     /* Guard Online Status Changed                                            */
     /* ---------------------------------------------------------------------- */
+
+    channel.listen(
+      ".admin.notification.created",
+      (event: AdminInboxItem & { user_id?: number }) => {
+        ingestApiNotification(event)
+      }
+    )
 
     channel.listen(
       ".guard.status.changed",
@@ -297,29 +304,39 @@ export function SocketProvider({
           })
         )
 
-        if (isNotificationVisible) {
-          const statusEmojis: Record<
-            string,
-            string
-          > = {
-            online: "🟢",
-            offline: "⚫",
-            away: "🚶",
-            busy: "🔴",
-            pending: "🟡",
-          }
+        const previousStatus = lastStatusRef.current[event.guard_id]
+        const lastAt = lastStatusAtRef.current[event.guard_id] || 0
+        const firstObservation = previousStatus === undefined
+        const statusChanged = !firstObservation && previousStatus !== event.status
+        const repeatAllowed =
+          !firstObservation &&
+          prefs.repeatStatus &&
+          previousStatus === event.status &&
+          Date.now() - lastAt > 60000
 
-          const emoji =
-            statusEmojis[event.status] ?? "🔄"
+        lastStatusRef.current[event.guard_id] = event.status
+        writeStoredMap("admin_notification_last_status", lastStatusRef.current)
+
+        if (firstObservation) {
+          lastStatusAtRef.current[event.guard_id] = Date.now()
+          writeStoredMap("admin_notification_last_status_at", lastStatusAtRef.current)
+        }
+
+        if (statusChanged || repeatAllowed) {
+          lastStatusAtRef.current[event.guard_id] = Date.now()
+          writeStoredMap("admin_notification_last_status_at", lastStatusAtRef.current)
 
           addNotification({
             type: "status",
-
-            title: `${emoji} ${event.full_name} is ${event.status}`,
-
-            message: `Status changed to ${event.status}`,
-
-            data: event,
+            kind: "status",
+            title: `${event.full_name} is ${event.status}`,
+            message: `${event.full_name} is now ${event.status}.`,
+            data: {
+              ...(event as unknown as Record<string, unknown>),
+              category: "status",
+              conversation_key: `guard:${event.guard_id}`,
+              conversation_title: event.full_name,
+            },
           })
         }
       }
@@ -339,17 +356,18 @@ export function SocketProvider({
 
       setIsConnected(true)
 
-      if (isNotificationVisible) {
-        addNotification({
-          type: "success",
-          title: "🔌 Connected",
-          message:
-            "Connected to real-time guard updates",
-          data: {
-            connection: "established",
-          },
-        })
-      }
+      addNotification({
+        type: "connection",
+        kind: "connection",
+        title: "Live tracking connected",
+        message: "The office is receiving live guard updates.",
+        data: {
+          connection: "established",
+          category: "connection",
+          conversation_key: "operations",
+          conversation_title: "Operations",
+        },
+      })
     }
 
     const handleDisconnected = () => {
@@ -359,17 +377,18 @@ export function SocketProvider({
 
       setIsConnected(false)
 
-      if (isNotificationVisible) {
-        addNotification({
-          type: "error",
-          title: "⚠️ Disconnected",
-          message:
-            "Disconnected from real-time guard updates",
-          data: {
-            connection: "lost",
-          },
-        })
-      }
+      addNotification({
+        type: "connection",
+        kind: "connection",
+        title: "Live tracking disconnected",
+        message: "Realtime guard updates paused. The map will retry automatically.",
+        data: {
+          connection: "lost",
+          category: "connection",
+          conversation_key: "operations",
+          conversation_title: "Operations",
+        },
+      })
     }
 
     const handleError = (
@@ -383,14 +402,15 @@ export function SocketProvider({
       setIsConnected(false)
 
       addNotification({
-        type: "error",
-        title: "⚠️ Connection Error",
-        message:
-          "Realtime connection error. Retrying...",
+        type: "connection",
+        kind: "connection",
+        title: "Live tracking error",
+        message: "Realtime connection error. Retrying...",
         data: {
-          error:
-            error?.message ??
-            "Unknown WebSocket error",
+          error: error?.message ?? "Unknown WebSocket error",
+          category: "connection",
+          conversation_key: "operations",
+          conversation_title: "Operations",
         },
       })
     }
@@ -435,6 +455,10 @@ export function SocketProvider({
         ".guard.status.changed"
       )
 
+      channel.stopListening(
+        ".admin.notification.created"
+      )
+
       if (connection) {
         connection.unbind(
           "connected",
@@ -459,7 +483,9 @@ export function SocketProvider({
   }, [
     dispatch,
     addNotification,
-    isNotificationVisible,
+    ingestApiNotification,
+    prefs.repeatStatus,
+    apiAvailable,
   ])
 
   /* ------------------------------------------------------------------------ */
