@@ -2,6 +2,7 @@
 
 "use client";
 
+import { formatTimezoneDiff } from "@/lib/timezone-diff";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { format, isToday, isTomorrow, isYesterday, addDays, subDays } from "date-fns";
@@ -426,50 +427,8 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
   };
 
   // Get time difference between site and user timezone
-  const getTimeDifference = (siteTimezone: string | null | undefined): string => {
-    if (!siteTimezone) return 'N/A';
-
-    try {
-      const now = new Date();
-
-      // Get site time in hours/minutes
-      const siteTimeStr = now.toLocaleString('en-US', {
-        timeZone: siteTimezone,
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false
-      });
-      const [siteHours, siteMinutes] = siteTimeStr.split(':').map(Number);
-      const siteTotalMinutes = siteHours * 60 + siteMinutes;
-
-      // Get user's local time in hours/minutes
-      const userHours = now.getHours();
-      const userMinutes = now.getMinutes();
-      const userTotalMinutes = userHours * 60 + userMinutes;
-
-      // Calculate difference
-      let diffMinutes = siteTotalMinutes - userTotalMinutes;
-
-      // Adjust for day wrap (if difference > 12 hours, wrap around)
-      if (diffMinutes > 720) diffMinutes -= 1440;
-      if (diffMinutes < -720) diffMinutes += 1440;
-
-      if (diffMinutes === 0) return 'Same';
-
-      const sign = diffMinutes > 0 ? '+' : '';
-      const absMinutes = Math.abs(diffMinutes);
-      const hours = Math.floor(absMinutes / 60);
-      const minutes = absMinutes % 60;
-
-      if (minutes === 0) {
-        return `${sign}${hours}h`;
-      }
-      return `${sign}${hours}h ${minutes}m`;
-    } catch (error) {
-      console.error('Error calculating time difference:', error);
-      return 'N/A';
-    }
-  };
+  const getTimeDifference = (siteTimezone: string | null | undefined): string =>
+    siteTimezone ? formatTimezoneDiff(siteTimezone, Intl.DateTimeFormat().resolvedOptions().timeZone) : 'N/A';
 
   // Date shortcut handlers
   const setDateToday = () => {
@@ -559,7 +518,7 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
     }
 
     if (serviceModeFilter !== "all") {
-      fetchParams.service_mode = serviceModeFilter as 'continuous_shift' | 'patrol_visits';
+      fetchParams.service_mode = serviceModeFilter as 'continuous_shift' | 'patrol_visits' | 'mobile_patrol';
     }
 
     if (guardFilter !== "all") {
@@ -742,7 +701,7 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
     else fetchParams.hide_completed = true;
     if (coverageFilter !== "all") fetchParams.coverage_status = coverageFilter;
     if (sourceTypeFilter !== "all") fetchParams.source_type = sourceTypeFilter as DutyParams['source_type'];
-    if (serviceModeFilter !== "all") fetchParams.service_mode = serviceModeFilter as 'continuous_shift' | 'patrol_visits';
+    if (serviceModeFilter !== "all") fetchParams.service_mode = serviceModeFilter as 'continuous_shift' | 'patrol_visits' | 'mobile_patrol';
     if (guardFilter !== "all") fetchParams.guard_id = parseInt(guardFilter);
     if (liveStatusFilter !== "all") fetchParams.live_status = liveStatusFilter;
     if (timingFilter !== "all") fetchParams.timing = timingFilter as DutyParams['timing'];
@@ -1164,6 +1123,7 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
                     <SelectItem value="all">All</SelectItem>
                     <SelectItem value="continuous_shift">Continuous Shift</SelectItem>
                     <SelectItem value="patrol_visits">Patrol Visits</SelectItem>
+                    <SelectItem value="mobile_patrol">Mobile Patrol</SelectItem>
                   </SelectGroup>
                 </SelectContent>
               </Select>
@@ -1688,7 +1648,11 @@ export function DutyDataTable({ onAddClick, onViewClick }: DutyDataTableProps) {
 
                         {/* Service Mode */}
                         <TableCell className="hidden sm:table-cell py-2 sm:py-3 px-1 sm:px-2">
-                          {duty.service_mode === 'patrol_visits' ? (
+                          {duty.service_mode === 'mobile_patrol' ? (
+                            <Badge variant="outline" className="bg-amber-100 text-amber-800 border-amber-200 px-2 py-1">
+                              Mobile Patrol
+                            </Badge>
+                          ) : duty.service_mode === 'patrol_visits' ? (
                             <Badge variant="outline" className="bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 border-purple-200 dark:border-purple-700 flex items-center gap-1 px-2 py-1">
                               <Target className="h-3 w-3" />
                               Patrol {duty.required_visits ? `(${duty.required_visits})` : ''}

@@ -1084,7 +1084,9 @@ export function GuardLiveMapPage() {
 
                                                             mission: guard.current_assignment?.duty_title ?? guard.current_assignment?.title ?? 'No active mission',
 
-                                                            site: guard.current_assignment?.site_name || 'No site assigned',
+                                                            site: guard.pre_shift
+                                                                ? `${guard.pre_shift.destination || guard.current_assignment?.site_name || 'Assigned site'} · ${Math.round((guard.pre_shift.distance_meters || 0) / 1000 * 10) / 10} km · ETA ${guard.pre_shift.eta_minutes} min${guard.pre_shift.likely_delay ? ' · Likely delay' : ''}`
+                                                                : (guard.location_hidden ? 'Location hidden while offline or on break' : (guard.current_assignment?.site_name || 'No site assigned')),
 
                                                             address: guard.location ? `Lat: ${Number(guard.location.latitude).toFixed(6)}, Lng: ${Number(guard.location.longitude).toFixed(6)}` : 'Location not available',
 

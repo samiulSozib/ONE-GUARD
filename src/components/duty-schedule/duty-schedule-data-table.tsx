@@ -2,6 +2,7 @@
 
 "use client";
 
+import { formatTimezoneDiff } from "@/lib/timezone-diff";
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import { formatInTimeZone, fromZonedTime, toZonedTime } from 'date-fns-tz';
@@ -303,37 +304,8 @@ export function DutyScheduleDataTable({ onAddClick }: DutyScheduleDataTableProps
     siteTimezone === currentUserTimezone;
 
   // Compute the numeric offset difference between site tz and user tz
-  const getTimeDifference = (siteTimezone: string): string => {
-    if (!siteTimezone) return 'N/A';
-    try {
-      const now = new Date();
-
-      // Wall-clock minutes-since-midnight in each zone
-      const siteTimeStr = formatInTimeZone(now, siteTimezone, 'HH:mm');
-      const userTimeStr = formatInTimeZone(now, currentUserTimezone, 'HH:mm');
-
-      const [siteH, siteM] = siteTimeStr.split(':').map(Number);
-      const [userH, userM] = userTimeStr.split(':').map(Number);
-
-      const siteTotal = siteH * 60 + siteM;
-      const userTotal = userH * 60 + userM;
-
-      let diffMinutes = siteTotal - userTotal;
-      if (diffMinutes > 720) diffMinutes -= 1440;
-      if (diffMinutes < -720) diffMinutes += 1440;
-
-      if (diffMinutes === 0) return 'Same';
-
-      const sign = diffMinutes > 0 ? '+' : '';
-      const abs = Math.abs(diffMinutes);
-      const h = Math.floor(abs / 60);
-      const m = abs % 60;
-
-      return m === 0 ? `${sign}${h}h` : `${sign}${h}h ${m}m`;
-    } catch (err) {
-      return 'N/A';
-    }
-  };
+  const getTimeDifference = (siteTimezone: string): string =>
+    siteTimezone ? formatTimezoneDiff(siteTimezone, currentUserTimezone) : 'N/A';
 
   useEffect(() => {
     dispatch(fetchSites({ page: 1, per_page: 100, is_active: true }));
@@ -508,6 +480,13 @@ export function DutyScheduleDataTable({ onAddClick }: DutyScheduleDataTableProps
   );
 
   const getServiceModeBadge = (item: DutySchedule) => {
+    if (item.service_mode === 'mobile_patrol') {
+      return (
+        <Badge variant="outline" className="bg-amber-100 text-amber-800 border-amber-200 px-3 py-1 font-medium">
+          Mobile Patrol
+        </Badge>
+      );
+    }
     if (item.service_mode === 'patrol_visits') {
       return (
         <Badge variant="outline" className="bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 border-purple-200 dark:border-purple-700 flex items-center gap-1 px-3 py-1 font-medium">

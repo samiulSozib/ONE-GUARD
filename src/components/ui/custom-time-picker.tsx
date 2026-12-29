@@ -13,6 +13,7 @@ interface CustomTimePickerProps {
     required?: boolean
     className?: string
     minuteInterval?: 15 | 30 | 60
+    allowMinutePrecision?: boolean
     includeSeconds?: boolean
     format12h?: boolean
 }
@@ -27,6 +28,7 @@ export function CustomTimePicker({
     required = false,
     className = "",
     minuteInterval = 30,
+    allowMinutePrecision = false,
     includeSeconds = false,
     format12h = true
 }: CustomTimePickerProps) {
@@ -126,7 +128,7 @@ export function CustomTimePicker({
                                 height: '44px',
                                 fontSize: '14px'
                             }}
-                            step={minuteInterval * 60}
+                            step={allowMinutePrecision ? 60 : minuteInterval * 60}
                         />
                     </div>
 

@@ -88,6 +88,18 @@ export const dutyScheduleService = {
           will_change: { id: number; title: string; duty_date: string }[];
           locked: { id: number; title: string; duty_date: string }[];
           standing_schedule_changes: boolean;
+          shifts?: {
+            id: number;
+            title: string;
+            duty_date: string | null;
+            start_datetime?: string | null;
+            end_datetime?: string | null;
+            status?: string | null;
+            is_running?: boolean;
+            is_upcoming?: boolean;
+            checked_in?: boolean;
+            can_edit?: boolean;
+          }[];
         };
       }>>(`/admin/duty-schedules/${id}/change-preview`, data)
     ),

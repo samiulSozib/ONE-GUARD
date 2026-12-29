@@ -11,6 +11,7 @@ interface EditScopeFieldsProps {
   effectiveDate: string;
   onEffectiveDateChange: (value: string) => void;
   showThisShiftOption?: boolean;
+  showEffectiveDate?: boolean;
   disabled?: boolean;
 }
 
@@ -20,6 +21,7 @@ export function EditScopeFields({
   effectiveDate,
   onEffectiveDateChange,
   showThisShiftOption = true,
+  showEffectiveDate = true,
   disabled = false,
 }: EditScopeFieldsProps) {
   return (
@@ -49,18 +51,18 @@ export function EditScopeFields({
             <span>
               <span className="font-medium">This shift and future shifts</span>
               <span className="block text-xs text-muted-foreground">
-                Update this shift and later unstarted shifts. Coverage rewrites only when times, site, or headcount change.
+                Choose which current and upcoming generated shifts should receive this change.
               </span>
             </span>
           </label>
         </RadioGroup>
       ) : (
         <p className="mb-3 text-xs text-muted-foreground">
-          Unstarted future shifts from the effective date will be updated. Past, checked-in, and completed shifts stay locked. Existing one-day exceptions are left unchanged.
+          Choose which current running and upcoming generated shifts should receive this change. Completed and ended shifts stay locked.
         </p>
       )}
 
-      {(scope === "this_and_future" || !showThisShiftOption) && (
+      {showEffectiveDate && (scope === "this_and_future" || !showThisShiftOption) && (
         <div className="mt-3 space-y-1">
           <Label htmlFor="effective-date" className="text-xs sm:text-sm">
             Effective date

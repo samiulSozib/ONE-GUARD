@@ -809,6 +809,14 @@ export default function GuardLiveMapPage() {
         per_page: 500,
       })
     )
+    const timer = window.setInterval(() => {
+      dispatch(
+        fetchLiveGuards({
+          per_page: 500,
+        })
+      )
+    }, 30000)
+    return () => window.clearInterval(timer)
   }, [dispatch])
 
   // Deep link: ?guardId=&filter=
@@ -1162,6 +1170,7 @@ export default function GuardLiveMapPage() {
       () =>
         filteredGuards.filter(
           (guard) =>
+            !guard.location_hidden &&
             guard.location &&
             hasValidCoordinates(
               guard.location
@@ -2726,6 +2735,12 @@ export default function GuardLiveMapPage() {
                                       guard.guard_code
                                     }
                                   </div>
+                                  {guard.pre_shift && (
+                                    <div className="truncate text-xs text-zinc-600">
+                                      {Math.round((guard.pre_shift.distance_meters || 0) / 100) / 10} km · ETA {guard.pre_shift.eta_minutes} min
+                                      {guard.pre_shift.likely_delay ? " · Likely delay" : ""}
+                                    </div>
+                                  )}
                                 </div>
                               </button>
                             )

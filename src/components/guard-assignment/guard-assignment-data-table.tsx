@@ -2,6 +2,7 @@
 
 "use client";
 
+import { formatTimezoneDiff } from "@/lib/timezone-diff";
 import { useState, useEffect } from "react";
 import { format, isToday, isTomorrow, isYesterday, addDays, subDays } from "date-fns";
 import { formatInTimeZone } from 'date-fns-tz';
@@ -358,45 +359,8 @@ export function GuardAssignmentDataTable({ onAddClick, onViewClick }: GuardAssig
   };
 
   // Calculate time difference between user and site timezone
-  const getTimeDifference = (siteTimezone: string | null | undefined): string => {
-    if (!siteTimezone) return 'N/A';
-
-    try {
-      const now = new Date();
-
-      const siteTimeStr = now.toLocaleString('en-US', {
-        timeZone: siteTimezone,
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false
-      });
-      const [siteHours, siteMinutes] = siteTimeStr.split(':').map(Number);
-      const siteTotalMinutes = siteHours * 60 + siteMinutes;
-
-      const userHours = now.getHours();
-      const userMinutes = now.getMinutes();
-      const userTotalMinutes = userHours * 60 + userMinutes;
-
-      let diffMinutes = siteTotalMinutes - userTotalMinutes;
-
-      if (diffMinutes > 720) diffMinutes -= 1440;
-      if (diffMinutes < -720) diffMinutes += 1440;
-
-      if (diffMinutes === 0) return 'Same';
-
-      const sign = diffMinutes > 0 ? '+' : '';
-      const absMinutes = Math.abs(diffMinutes);
-      const hours = Math.floor(absMinutes / 60);
-      const minutes = absMinutes % 60;
-
-      if (minutes === 0) {
-        return `${sign}${hours}h`;
-      }
-      return `${sign}${hours}h ${minutes}m`;
-    } catch (error) {
-      return 'N/A';
-    }
-  };
+  const getTimeDifference = (siteTimezone: string | null | undefined): string =>
+    siteTimezone ? formatTimezoneDiff(siteTimezone, Intl.DateTimeFormat().resolvedOptions().timeZone) : 'N/A';
 
   // Date shortcut handlers
   const setDateToday = () => {

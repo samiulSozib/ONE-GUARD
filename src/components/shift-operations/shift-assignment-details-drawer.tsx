@@ -12,7 +12,13 @@ import {
 
 } from "lucide-react";
 
+import { toast } from "sonner";
+
 import { Button } from "@/components/ui/button";
+
+import { Textarea } from "@/components/ui/textarea";
+
+import { shiftOperationsService } from "@/service/shift-operations.service";
 
 import type {
 
@@ -294,7 +300,47 @@ function PatrolDetails({ row, details, timezone, loading }: {
 
 }
 
-export default function ShiftAssignmentDetailsDrawer({ row, details, loading, error, onClose }: {
+function EarlyCheckoutReview({ requestId, onReviewed }: { requestId: number; onReviewed: (item: Record<string, unknown>) => void }) {
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState("");
+
+  const review = async (decision: "approve" | "reject") => {
+    const text = note.trim();
+    if (decision === "reject" && text.length < 3) {
+      setProblem("Enter a note of at least 3 characters to reject this request.");
+      return;
+    }
+    setSaving(true);
+    setProblem("");
+    try {
+      const result = await shiftOperationsService.reviewEarlyCheckout(requestId, decision, text);
+      const status = String(result?.item?.status ?? "");
+      toast.success(status === "expired" ? "This request had already expired." : `Early checkout ${status || "updated"}.`);
+      onReviewed(result?.item ?? {});
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      setProblem(message.includes("409") ? "This request can no longer be reviewed. Refresh and try again." : message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return <div className="mt-3 space-y-2 border-t pt-3">
+    <Textarea aria-label="Review note" placeholder="Review note (required to reject)" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+    {problem && <p role="alert" className="text-xs text-red-600">{problem}</p>}
+    <div className="flex justify-end gap-2">
+      <Button size="sm" variant="outline" disabled={saving} onClick={() => review("reject")}>Reject</Button>
+      <Button size="sm" className="bg-[#5F0015] text-white" disabled={saving} onClick={() => review("approve")}>{saving ? "Saving..." : "Approve"}</Button>
+    </div>
+  </div>;
+}
+
+export default function ShiftAssignmentDetailsDrawer({ row, details, loading, error, onClose, onReviewed, initialTab }: {
+
+  initialTab?: string | null;
+
+  onReviewed?: (request: Record<string, unknown>) => void;
 
   row: ShiftOperationRow | null;
 
@@ -312,7 +358,7 @@ export default function ShiftAssignmentDetailsDrawer({ row, details, loading, er
 
   const closeRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => { if (row) { setTab("overview"); closeRef.current?.focus(); } }, [row?.assignment_id]);
+  useEffect(() => { if (row) { setTab(initialTab === "early_checkout" || initialTab === "reports" ? initialTab : "overview"); closeRef.current?.focus(); } }, [row?.assignment_id]);
 
   useEffect(() => {
 
@@ -392,7 +438,7 @@ export default function ShiftAssignmentDetailsDrawer({ row, details, loading, er
 
         {tab === "reports" && !loading && <Records singular="Shift Report" icon={FileText} records={getRecords("shift_reports")} />}
 
-        {tab === "early_checkout" && <div className="space-y-4">{earlyCheckoutRequest !== null && <Section title="Current Request" icon={Clock3}><dl><Pair title="Status" value={humanize(earlyCheckoutRequest.status)} /><Pair title="Reason" value={earlyCheckoutRequest.reason_text} /></dl></Section>}{!loading && <Records singular="Early Checkout Request" icon={Clock3} records={getRecords("early_checkout_requests")} />}</div>}
+        {tab === "early_checkout" && <div className="space-y-4">{earlyCheckoutRequest !== null && <Section title="Current Request" icon={Clock3}><dl><Pair title="Status" value={humanize(earlyCheckoutRequest.status)} /><Pair title="Reason" value={earlyCheckoutRequest.reason_text} />{earlyCheckoutRequest.review_note ? <Pair title="Review Note" value={earlyCheckoutRequest.review_note} /> : null}</dl>{earlyCheckoutRequest.status === "pending" && onReviewed && <EarlyCheckoutReview key={String(earlyCheckoutRequest.id)} requestId={Number(earlyCheckoutRequest.id)} onReviewed={(item) => onReviewed({ ...earlyCheckoutRequest, status: item.status, review_note: item.review_note })} />}</Section>}{!loading && <Records singular="Early Checkout Request" icon={Clock3} records={getRecords("early_checkout_requests")} />}</div>}
 
         {tab === "history" && !loading && <div className="space-y-4">{logs.length > 0 && <Section title="Shift Timeline" icon={Activity}><ol className="relative ml-2 border-l border-[#5F0015]/30 pl-5">{logs.map((log, index) => <li key={String(log.id ?? index)} className="relative pb-5 last:pb-0"><span className="absolute -left-[25px] top-1 h-2.5 w-2.5 rounded-full bg-[#5F0015] ring-4 ring-background" /><p className="text-xs font-semibold">{humanize(log.action)}</p><p className="mt-1 text-[11px] text-muted-foreground">{displayDate(typeof log.action_time === "string" ? log.action_time : null, timezone)}{log.is_auto ? " · Automatic" : ""}</p>{log.remarks != null && log.remarks !== "" && <p className="mt-1 text-xs">{labelValue(log.remarks)}</p>}</li>)}</ol></Section>}<Records singular="Assignment" icon={Users} records={getRecords("assignments")} />{!logs.length && <Records singular="Shift Log" icon={History} records={[]} />}</div>}
 

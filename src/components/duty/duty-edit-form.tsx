@@ -39,6 +39,7 @@ import { CustomTimePicker } from "../ui/custom-time-picker"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select"
 import { EditScopeFields, DutyEditScope } from "../shared/edit-scope-fields"
 import { ChangePreviewPanel } from "../shared/change-preview-panel"
+import { GeneratedShiftPicker, GeneratedShiftOption, shiftsFromPreview } from "../shared/generated-shift-picker"
 import { dutyScheduleService } from "@/service/duty-schedule.service"
 import { dutyService } from "@/service/duty.service"
 
@@ -63,7 +64,9 @@ const dutySchema = z.object({
         .min(1, { message: "Location is required" }),
 
     duty_time_type_id: z.number()
-        .min(1, { message: "Duty time type is required" }),
+        .min(1, { message: "Duty time type is required" })
+        .optional()
+        .nullable(),
 
     start_datetime: z.string()
         .min(1, { message: "Start date and time is required" }),
@@ -77,7 +80,7 @@ const dutySchema = z.object({
 
     duty_type: z.enum(["day", "night"]),
 
-    service_mode: z.enum(["continuous_shift", "patrol_visits"])
+    service_mode: z.enum(["continuous_shift", "patrol_visits", "mobile_patrol"])
         .default("continuous_shift")
         .optional(),
 
@@ -212,10 +215,13 @@ export function DutyEditForm({
     const [selectedSiteTimezone, setSelectedSiteTimezone] = useState<string | undefined>(undefined)
     const [applyScope, setApplyScope] = useState<DutyEditScope>("this_duty")
     const [effectiveDate, setEffectiveDate] = useState("")
+    const [selectedDutyIds, setSelectedDutyIds] = useState<number[]>([])
+    const [generatedShifts, setGeneratedShifts] = useState<GeneratedShiftOption[]>([])
     const [changePreview, setChangePreview] = useState<{
         will_change: { id: number; title: string; duty_date: string | null }[]
         locked: { id: number; title: string; duty_date: string | null }[]
         standing_schedule_changes: boolean
+        shifts?: GeneratedShiftOption[]
     } | null>(null)
 
     const {
@@ -291,10 +297,16 @@ export function DutyEditForm({
                         action: "rewrite",
                         effective_date: effectiveDate || (duty.duty_date ? String(duty.duty_date).slice(0, 10) : undefined),
                     })
+                    const shifts = shiftsFromPreview(result.item)
+                    setGeneratedShifts(shifts)
+                    setSelectedDutyIds(
+                        shifts.filter((shift) => shift.can_edit).map((shift) => shift.id)
+                    )
                     setChangePreview(result.item)
                     return
                 }
 
+                setGeneratedShifts([])
                 const result = await dutyService.previewCancel(duty.id)
                 setChangePreview({
                     ...result.item,
@@ -302,6 +314,7 @@ export function DutyEditForm({
                 })
             } catch {
                 setChangePreview(null)
+                setGeneratedShifts([])
             }
         }
 
@@ -394,7 +407,7 @@ export function DutyEditForm({
                     end_datetime: data.end_datetime || "",
                     guards_required: data.guards_required || 1,
                     duty_type: (data.duty_type as "day" | "night") || "day",
-                    service_mode: (data.service_mode as "continuous_shift" | "patrol_visits") || "continuous_shift",
+                    service_mode: (data.service_mode as "continuous_shift" | "patrol_visits" | "mobile_patrol") || "continuous_shift",
                     required_visits: data.required_visits || null,
                     required_hours: data.required_hours || 8,
                     mandatory_check_in_time: data.mandatory_check_in_time || "",
@@ -464,7 +477,11 @@ export function DutyEditForm({
                 && normalizeDateTime(data.mandatory_check_in_time) === normalizeDateTime(duty.mandatory_check_in_time)
                 && sameValue(data.status, duty.status)
 
-            const submitData: Partial<Duty> & { apply_scope?: DutyEditScope; effective_date?: string; details_only?: boolean } = {
+            if (applyScope === "this_and_future" && duty.duty_schedule_id && selectedDutyIds.length === 0 && !operationalUnchanged) {
+                throw new Error("Select at least one current or upcoming shift to update.")
+            }
+
+            const submitData: Partial<Duty> & { apply_scope?: DutyEditScope; effective_date?: string; details_only?: boolean; duty_ids?: number[] } = {
                 title: data.title.trim(),
                 site_id: data.site_id,
                 site_location_id: data.site_location_id,
@@ -483,6 +500,7 @@ export function DutyEditForm({
                 apply_scope: duty.duty_schedule_id ? applyScope : "this_duty",
                 effective_date: effectiveDate || undefined,
                 details_only: operationalUnchanged,
+                duty_ids: applyScope === "this_and_future" ? selectedDutyIds : undefined,
             }
 
             const result = await dispatch(updateDuty({
@@ -619,7 +637,7 @@ export function DutyEditForm({
 
                                 <div className="space-y-2">
                                     <Label htmlFor="timeType" className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                                        Duty Time Type *
+                                        Duty Time Type
                                     </Label>
                                     <AsyncEntitySelect
                                         entity="duty_time_type"
@@ -676,8 +694,9 @@ export function DutyEditForm({
                                     </Label>
                                     <Select
                                         value={formValues.service_mode || "continuous_shift"}
+                                        disabled={duty?.service_mode === "mobile_patrol"}
                                         onValueChange={(value) => {
-                                            setValue("service_mode", value as "continuous_shift" | "patrol_visits", { shouldValidate: true })
+                                            setValue("service_mode", value as "continuous_shift" | "patrol_visits" | "mobile_patrol", { shouldValidate: true })
                                             if (value === 'patrol_visits') {
                                                 setValue("required_visits", 2)
                                             } else {
@@ -691,6 +710,7 @@ export function DutyEditForm({
                                         <SelectContent>
                                             <SelectItem value="continuous_shift">Continuous Shift</SelectItem>
                                             <SelectItem value="patrol_visits">Patrol Visits</SelectItem>
+                                            <SelectItem value="mobile_patrol">Mobile Security Patrol</SelectItem>
                                         </SelectContent>
                                     </Select>
                                     {errors.service_mode && (
@@ -843,6 +863,7 @@ export function DutyEditForm({
                                             placeholder="Select time"
                                             disabled={isLoading || isFetching || !selectedSiteTimezone}
                                             minuteInterval={30}
+                                            allowMinutePrecision={true}
                                             format12h={true}
                                         />
                                     </div>
@@ -894,6 +915,7 @@ export function DutyEditForm({
                                             placeholder="Select time"
                                             disabled={isLoading || isFetching || !selectedSiteTimezone}
                                             minuteInterval={30}
+                                            allowMinutePrecision={true}
                                             format12h={true}
                                         />
                                     </div>
@@ -958,20 +980,26 @@ export function DutyEditForm({
                                 onScopeChange={setApplyScope}
                                 effectiveDate={effectiveDate}
                                 onEffectiveDateChange={setEffectiveDate}
+                                showEffectiveDate={false}
                                 disabled={isLoading || isFetching}
                             />
                         ) : null}
 
-                        <ChangePreviewPanel
-                            willChange={changePreview?.will_change || []}
-                            locked={changePreview?.locked || []}
-                            standingScheduleChanges={applyScope === "this_and_future"}
-                            hint={
-                                applyScope === "this_and_future"
-                                    ? "Notes for every future shift copy from the schedule onto unstarted future shifts."
-                                    : "This shift only. Site access codes and parking stay on the site record."
-                            }
-                        />
+                        {applyScope === "this_and_future" && duty.duty_schedule_id ? (
+                            <GeneratedShiftPicker
+                                shifts={generatedShifts}
+                                selectedIds={selectedDutyIds}
+                                onChange={setSelectedDutyIds}
+                                disabled={isLoading || isFetching}
+                            />
+                        ) : (
+                            <ChangePreviewPanel
+                                willChange={changePreview?.will_change || []}
+                                locked={changePreview?.locked || []}
+                                standingScheduleChanges={false}
+                                hint="This shift only. Current running shifts can be updated. Site access codes and parking stay on the site record."
+                            />
+                        )}
 
                         {/* Notes Section */}
                         <div className="mb-4 sm:mb-6">

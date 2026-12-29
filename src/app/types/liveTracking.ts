@@ -105,6 +105,13 @@ export interface LiveGuard {
   device_info: DeviceInfo | null
   current_assignment: CurrentAssignment | null
   attendance?: LiveGuardAttendance | null
+  location_hidden?: boolean
+  pre_shift?: {
+    distance_meters: number
+    eta_minutes: number
+    likely_delay: boolean
+    destination?: string | null
+  } | null
 }
 
 export interface LiveTrackingBody {

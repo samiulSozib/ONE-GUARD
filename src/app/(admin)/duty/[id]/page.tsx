@@ -2,6 +2,7 @@
 
 "use client";
 
+import { formatTimezoneDiff } from "@/lib/timezone-diff";
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import {
@@ -74,6 +75,9 @@ import { EditDetailsDialog } from '@/components/shared/edit-details-dialog';
 import Swal from 'sweetalert2';
 import { Duty, DutyParams } from '@/app/types/duty';
 import { cn } from '@/lib/utils';
+import MobilePatrolMap from '@/components/mobile-patrol/mobile-patrol-map';
+import MobilePatrolVisits, { PatrolStatus, placeName } from '@/components/mobile-patrol/mobile-patrol-visits';
+import { mobilePatrolService } from '@/service/mobilePatrol.service';
 
 // ---------------------------------------------------------------------------
 // Timezone helpers
@@ -163,6 +167,11 @@ const serviceModeConfig: Record<string, { label: string; color: string; icon: Re
         color: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 border-purple-200 dark:border-purple-700',
         icon: <Target className="h-3 w-3" />
     },
+    mobile_patrol: {
+        label: 'Mobile Security Patrol',
+        color: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 border-amber-200 dark:border-amber-700',
+        icon: <Target className="h-3 w-3" />
+    },
 };
 
 // ---------------------------------------------------------------------------
@@ -245,6 +254,12 @@ export default function DutyViewPage() {
     const [isDeleting, setIsDeleting] = useState(false);
     const [isUpdating, setIsUpdating] = useState(false);
     const [activeTab, setActiveTab] = useState("details");
+    const [patrol, setPatrol] = useState<any>(null);
+    const [patrolError, setPatrolError] = useState("");
+    const [patrolOptions, setPatrolOptions] = useState<any>({ guards: [], vehicles: [] });
+    const [publishGuardId, setPublishGuardId] = useState("");
+    const [publishVehicleId, setPublishVehicleId] = useState("");
+    const [publishing, setPublishing] = useState(false);
 
     const { currentDuty, isLoading: storeLoading, error } = useAppSelector(
         (state) => state.duty
@@ -270,6 +285,48 @@ export default function DutyViewPage() {
             console.error('Failed to load duty:', error);
         } finally {
             setIsLoading(false);
+        }
+    };
+
+    const loadPatrol = async (dutyId: number) => {
+        try {
+            const res: any = await mobilePatrolService.show(dutyId);
+            const item = res?.body?.item || res?.item || null;
+            setPatrol(item);
+            setPatrolError("");
+            setPublishGuardId(item?.guard_id ? String(item.guard_id) : "");
+            setPublishVehicleId(item?.vehicle_id ? String(item.vehicle_id) : "");
+        } catch (error: any) {
+            setPatrol(null);
+            setPatrolError(error?.message || "Could not load the mobile patrol route.");
+        }
+    };
+
+    useEffect(() => {
+        if (!currentDuty?.id || currentDuty.service_mode !== "mobile_patrol") {
+            setPatrol(null);
+            return;
+        }
+        loadPatrol(currentDuty.id);
+        if (currentDuty.is_active === false || !currentDuty.assigned_guards_count) {
+            mobilePatrolService.options().then((res: any) => setPatrolOptions(res?.body || res)).catch(() => undefined);
+        }
+    }, [currentDuty?.id, currentDuty?.service_mode, currentDuty?.is_active, currentDuty?.assigned_guards_count]);
+
+    const publishPatrol = async () => {
+        if (!currentDuty?.id) return;
+        setPublishing(true);
+        try {
+            await mobilePatrolService.publish(currentDuty.id, {
+                guard_id: publishGuardId ? Number(publishGuardId) : undefined,
+                vehicle_id: publishVehicleId ? Number(publishVehicleId) : undefined,
+            });
+            await loadDuty();
+            await loadPatrol(currentDuty.id);
+        } catch (error: any) {
+            setPatrolError(error?.message || "Could not publish this patrol shift.");
+        } finally {
+            setPublishing(false);
         }
     };
 
@@ -399,27 +456,7 @@ export default function DutyViewPage() {
     };
 
     // Human-friendly diff between site and user zones
-    const getTimezoneDiff = (): string => {
-        if (sameTimezone) return 'Same';
-        try {
-            const now = new Date();
-            const siteStr = formatInTimeZone(now, siteTimezone, 'HH:mm');
-            const userStr = formatInTimeZone(now, userTimezone, 'HH:mm');
-            const [sh, sm] = siteStr.split(':').map(Number);
-            const [uh, um] = userStr.split(':').map(Number);
-            let diff = (sh * 60 + sm) - (uh * 60 + um);
-            if (diff > 720) diff -= 1440;
-            if (diff < -720) diff += 1440;
-            if (diff === 0) return 'Same';
-            const sign = diff > 0 ? '+' : '';
-            const abs = Math.abs(diff);
-            const h = Math.floor(abs / 60);
-            const m = abs % 60;
-            return m === 0 ? `${sign}${h}h` : `${sign}${h}h ${m}m`;
-        } catch {
-            return 'N/A';
-        }
-    };
+    const getTimezoneDiff = (): string => formatTimezoneDiff(siteTimezone, userTimezone);
 
     const getStatusBadge = (status: string) => {
         const config = statusConfig[status];
@@ -511,7 +548,7 @@ export default function DutyViewPage() {
         return validTransitions[current]?.includes(targetStatus) || false;
     };
 
-    if (isLoading || storeLoading) {
+    if ((isLoading || storeLoading) && !currentDuty) {
         return (
             <div className="container mx-auto py-10 px-4 sm:px-6 lg:px-8">
                 <div className="mb-6">
@@ -735,11 +772,11 @@ export default function DutyViewPage() {
                                     <div>
                                         <p className="text-sm text-gray-500">Date</p>
                                         <p className="font-medium">
-                                            {formatSiteDate(currentDuty.duty_date || currentDuty.start_datetime)}
+                                            {formatSiteDate(currentDuty.start_datetime || currentDuty.duty_date)}
                                         </p>
                                         {!sameTimezone && (
                                             <p className="text-xs text-gray-400 mt-0.5">
-                                                Your device: {formatUserDate(currentDuty.duty_date || currentDuty.start_datetime)}
+                                                Your device: {formatUserDate(currentDuty.start_datetime || currentDuty.duty_date)}
                                             </p>
                                         )}
                                     </div>
@@ -899,6 +936,126 @@ export default function DutyViewPage() {
                             </CardContent>
                         </Card>
                     </div>
+
+                    {currentDuty.service_mode === "mobile_patrol" && (
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="text-lg flex items-center gap-2">
+                                    <Target className="h-5 w-5" />
+                                    Mobile Patrol Route
+                                </CardTitle>
+                                <CardDescription>
+                                    All clients and service locations on this shift, with visit rules and the driving route.
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                                {patrolError && <p className="text-sm text-red-600">{patrolError}</p>}
+                                {patrol && (
+                                    <>
+                                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-sm">
+                                            <div>
+                                                <p className="text-gray-500">Publish status</p>
+                                                <p className="font-medium capitalize">{patrol.publish_status || "draft"}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-gray-500">Assigned officer</p>
+                                                <p className="font-medium">{patrol.guard?.name || "Not assigned"}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-gray-500">Patrol vehicle</p>
+                                                <p className="font-medium">{patrol.vehicle?.name || "Not assigned"}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-gray-500">Route status</p>
+                                                <PatrolStatus status={patrol.route_status || "not_started"} />
+                                            </div>
+                                        </div>
+                                        {patrol.instructions && (
+                                            <p className="text-sm text-gray-600">{patrol.instructions}</p>
+                                        )}
+                                        <div className="overflow-x-auto rounded-lg border">
+                                            <table className="w-full text-sm">
+                                                <thead>
+                                                    <tr className="border-b text-left">
+                                                        <th className="p-2">Stop</th>
+                                                        <th className="p-2">Client</th>
+                                                        <th className="p-2">Location</th>
+                                                        <th className="p-2">Visits</th>
+                                                        <th className="p-2">Stay / Visit</th>
+                                                        <th className="p-2">Time Window</th>
+                                                        <th className="p-2">Photos</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {(patrol.stops || []).map((stop: any) => (
+                                                        <tr key={stop.id} className="border-b">
+                                                            <td className="p-2">{stop.stop_order}</td>
+                                                            <td className="p-2">{stop.client_name}</td>
+                                                            <td className="p-2">
+                                                                <div>{placeName(stop)}</div>
+                                                                <div className="text-xs text-gray-500">{stop.address}</div>
+                                                            </td>
+                                                            <td className="p-2">{stop.required_visits}</td>
+                                                            <td className="p-2">{stop.minimum_stay_minutes} min</td>
+                                                            <td className="p-2">{String(stop.window_start || "").slice(0, 5)} - {String(stop.window_end || "").slice(0, 5)}</td>
+                                                            <td className="p-2">{stop.required_photos}</td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        <MobilePatrolMap
+                                            points={(patrol.stops || []).map((stop: any) => ({
+                                                latitude: Number(stop.latitude),
+                                                longitude: Number(stop.longitude),
+                                                label: String(stop.stop_order),
+                                                title: `${stop.client_name || ""} ${stop.site_name || ""}`.trim(),
+                                            })).filter((point: any) => point.latitude && point.longitude)}
+                                            polylines={patrol.route?.polylines || []}
+                                            routePoints={(patrol.stops || []).map((stop: any) => ({
+                                                latitude: Number(stop.latitude),
+                                                longitude: Number(stop.longitude),
+                                                label: String(stop.stop_order),
+                                                title: `${stop.client_name || ""} ${stop.site_name || ""}`.trim(),
+                                            }))}
+                                            drawDrivingRoute
+                                        />
+                                        {patrol.route && (
+                                            <p className="text-sm text-gray-600">One lap of the route: {Math.round((patrol.route.distance_meters || 0) / 100) / 10} km, about {Math.ceil((patrol.route.duration_seconds || 0) / 60)} min driving.</p>
+                                        )}
+                                        {(patrol.visits || []).length > 0 && <MobilePatrolVisits visits={patrol.visits} timezone={patrol.timezone} />}
+                                        {patrol.publish_status !== "published" && (
+                                            <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-3">
+                                                <div>
+                                                    <p className="mb-1 text-sm text-gray-500">Officer</p>
+                                                    <select className="h-10 w-full rounded-md border px-3" value={publishGuardId} onChange={(e) => setPublishGuardId(e.target.value)}>
+                                                        <option value="">Select Officer</option>
+                                                        {(patrolOptions.guards || []).map((guard: any) => (
+                                                            <option key={guard.id} value={guard.id}>{guard.full_name}</option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                                <div>
+                                                    <p className="mb-1 text-sm text-gray-500">Vehicle</p>
+                                                    <select className="h-10 w-full rounded-md border px-3" value={publishVehicleId} onChange={(e) => setPublishVehicleId(e.target.value)}>
+                                                        <option value="">Select Vehicle</option>
+                                                        {(patrolOptions.vehicles || []).map((vehicle: any) => (
+                                                            <option key={vehicle.id} value={vehicle.id}>{vehicle.name}</option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                                <div className="flex items-end">
+                                                    <Button className="bg-[#5F0015] text-white" disabled={publishing} onClick={publishPatrol}>
+                                                        {publishing ? "Publishing..." : "Publish Patrol Shift"}
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </>
+                                )}
+                            </CardContent>
+                        </Card>
+                    )}
 
                     {/* Timezone Comparison Card (only when different) */}
                     {!sameTimezone && (

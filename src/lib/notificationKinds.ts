@@ -1,6 +1,8 @@
 export type NotificationKind =
   | "sos"
   | "geofence"
+  | "operations"
+  | "activity"
   | "status"
   | "connection"
   | "other"
@@ -19,6 +21,8 @@ export const DEFAULT_NOTIFICATION_PREFS: AdminNotificationPrefs = {
   sounds: {
     sos: true,
     geofence: true,
+    operations: true,
+    activity: false,
     status: true,
     connection: false,
     other: true,
@@ -26,6 +30,8 @@ export const DEFAULT_NOTIFICATION_PREFS: AdminNotificationPrefs = {
   visible: {
     sos: true,
     geofence: true,
+    operations: true,
+    activity: true,
     status: true,
     connection: false,
     other: true,
@@ -44,6 +50,14 @@ export const NOTIFICATION_KIND_META: Record<
   geofence: {
     label: "Duty area",
     description: "Guard left the assigned radius or stayed outside too long.",
+  },
+  operations: {
+    label: "Needs attention",
+    description: "Incidents, early checkouts, missed patrol visits and overdue check-ins.",
+  },
+  activity: {
+    label: "Guard activity",
+    description: "Routine check-ins, checkouts, breaks and patrol visits. Turn on sound to also get pop-ups.",
   },
   status: {
     label: "Online status",
@@ -65,6 +79,8 @@ export function resolveNotificationKind(
 ): NotificationKind {
   const value = `${category || ""} ${type || ""}`.toLowerCase()
 
+  if (category === "operations") return "operations"
+  if (category === "activity") return "activity"
   if (value.includes("sos")) return "sos"
   if (
     value.includes("geofence") ||
@@ -109,4 +125,35 @@ export function conversationTitleFor(notification: {
   if (notification.kind === "connection" || data.category === "connection") return "Operations"
   if (typeof data.full_name === "string") return data.full_name
   return notification.title || "Operations"
+}
+
+export function notificationDestination(notification: {
+  data?: Record<string, unknown> | null
+}): { href: string; label: string } | null {
+  const data = notification.data || {}
+  const id = (value: unknown) => {
+    const parsed = Number(value)
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : null
+  }
+  const assignmentId = id(data.assignment_id)
+  const incidentId = id(data.incident_id)
+  const guardId = id(data.guard_id)
+
+  if (data.screen === "incident_details" && incidentId) {
+    return { href: `/incident/${incidentId}`, label: "Open incident" }
+  }
+  if (data.screen === "mobile_patrol_operations") {
+    return { href: "/mobile-patrol-operations", label: "Open patrol" }
+  }
+  if (data.screen === "shift_operations" && assignmentId) {
+    const tab = data.early_checkout_request_id ? "&tab=early_checkout" : data.duty_status_report_id ? "&tab=reports" : ""
+    return { href: `/shift-operations?assignmentId=${assignmentId}${tab}`, label: "Open shift" }
+  }
+  if (data.duty_status_report_id) {
+    return { href: "/duty-status-report", label: "Open reports" }
+  }
+  if (guardId) {
+    return { href: `/guard-live-map?guardId=${guardId}`, label: "Live map" }
+  }
+  return null
 }

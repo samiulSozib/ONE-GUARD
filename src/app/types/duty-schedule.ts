@@ -14,7 +14,7 @@ export interface DutySchedule {
   title: string;
   description: string | null;
   schedule_type: 'one_time' | 'recurring';
-  service_mode: 'continuous_shift' | 'patrol_visits';
+  service_mode: 'continuous_shift' | 'patrol_visits' | 'mobile_patrol';
   required_visits: number | null;
   start_date: string;
   end_date: string | null;
@@ -58,7 +58,7 @@ export interface CreateDutyScheduleDto {
   title: string;
   description?: string | null;
   schedule_type: 'one_time' | 'recurring';
-  service_mode: 'continuous_shift' | 'patrol_visits';
+  service_mode: 'continuous_shift' | 'patrol_visits' | 'mobile_patrol';
   required_visits?: number | null;
   start_date: string;
   end_date?: string | null;
@@ -89,7 +89,7 @@ export interface UpdateDutyScheduleDto {
   title?: string;
   description?: string | null;
   schedule_type?: 'one_time' | 'recurring';
-  service_mode?: 'continuous_shift' | 'patrol_visits';
+  service_mode?: 'continuous_shift' | 'patrol_visits' | 'mobile_patrol';
   required_visits?: number | null;
   start_date?: string;
   end_date?: string | null;
@@ -113,6 +113,7 @@ export interface UpdateDutyScheduleDto {
   apply_scope?: 'future' | 'schedule_only';
   effective_date?: string;
   details_only?: boolean;
+  duty_ids?: number[];
 }
 
 export interface DutyScheduleParams {
@@ -123,7 +124,7 @@ export interface DutyScheduleParams {
   site_location_id?: number;
   client_contract_service_id?: number;
   schedule_type?: 'one_time' | 'recurring';
-  service_mode?: 'continuous_shift' | 'patrol_visits';
+  service_mode?: 'continuous_shift' | 'patrol_visits' | 'mobile_patrol';
   recurrence_frequency?: 'daily' | 'weekly' | 'monthly' | 'custom';
   status?: string;
   hide_completed?: boolean | number;

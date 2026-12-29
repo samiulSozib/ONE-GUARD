@@ -251,6 +251,12 @@ const navGroups: NavGroup[] = [
         permissions: ["operations.view"],
       },
       {
+        title: "Mobile Patrol Operations",
+        url: "/mobile-patrol-operations",
+        icon: MapPin,
+        permissions: ["operations.view"],
+      },
+      {
         title: "Shift Status Reports",
         url: "/duty-status-report",
         icon: BarChart3,

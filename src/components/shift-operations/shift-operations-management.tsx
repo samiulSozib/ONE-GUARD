@@ -721,7 +721,13 @@ function SummaryCard({
 
 \===================================================== */
 
-export default function ShiftOperationsManagement() {
+export default function ShiftOperationsManagement({
+  linkedAssignmentId = null,
+  linkedTab = null,
+}: {
+  linkedAssignmentId?: number | null;
+  linkedTab?: string | null;
+} = {}) {
 
   const [filters, setFilters] =
 
@@ -1048,6 +1054,27 @@ export default function ShiftOperationsManagement() {
     }
 
   };
+
+  useEffect(() => {
+    if (!linkedAssignmentId) return;
+    let cancelled = false;
+    shiftOperationsService
+      .getAssignmentDetails(linkedAssignmentId)
+      .then((result) => {
+        const row = result?.item as ShiftOperationRow | null | undefined;
+        if (cancelled || !row) return;
+        setSelectedRow(row);
+        setDetails(result);
+        setDetailsError(null);
+        setDetailsLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(getErrorMessage(err));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [linkedAssignmentId]);
 
   const handleExport = async (format: ShiftExportFormat) => {
 
@@ -2303,6 +2330,7 @@ export default function ShiftOperationsManagement() {
       <ShiftAssignmentDetailsDrawer
 
         row={selectedRow}
+        initialTab={linkedAssignmentId && selectedRow?.assignment_id === linkedAssignmentId ? linkedTab : null}
 
         details={details}
 
@@ -2310,7 +2338,14 @@ export default function ShiftOperationsManagement() {
 
         error={detailsError}
 
+        onReviewed={(request) => {
+          if (!selectedRow) return;
+          setRefreshKey((key) => key + 1);
+          void openDetails({ ...selectedRow, early_checkout_request: request });
+        }}
+
         onClose={() => {
+          if (linkedAssignmentId) window.history.replaceState(null, "", "/shift-operations");
 
           setSelectedRow(null);
 

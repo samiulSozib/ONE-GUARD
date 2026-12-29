@@ -862,7 +862,11 @@ const PatrolVisitsTable = ({
                           </div>
                         ) : (
                           <span className="text-sm text-muted-foreground">
-                            No activity
+                            {assignment.completed_visits > 0
+                              ? `Visit #${assignment.completed_visits} done`
+                              : (assignment.checked_in_visits ?? 0) > 0
+                                ? "Visit in progress"
+                                : "No activity"}
                           </span>
                         )}
                       </TableCell>

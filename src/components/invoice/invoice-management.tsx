@@ -319,7 +319,7 @@ export default function InvoiceManagement({ clientId }: Props) {
                       <div className="text-xs">
                         Use <strong>Create invoice</strong> for manual billing, or{" "}
                         <strong>Generate drafts</strong> when contract services are
-                        linked to duties with completed attendance.
+                        linked to duties with completed attendance, including completed mobile patrol visits billed separately for each client.
                       </div>
                       <div className="flex justify-center gap-2 pt-2">
                         <Button size="sm" onClick={() => setCreateOpen(true)}>

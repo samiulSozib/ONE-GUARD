@@ -201,6 +201,11 @@ const navGroups = [
         icon: Footprints,
       },
       {
+        title: "Mobile Patrol Operations",
+        url: "/mobile-patrol-operations",
+        icon: MapPin,
+      },
+      {
         title: "Shift Status Reports",
         url: "/duty-status-report",
         icon: BarChart3,

@@ -50,6 +50,7 @@ import { DutyTimeTypeCreateForm } from "@/components/duty-time-type/duty-time-ty
 import { FloatingLabelInput } from "../ui/floating-input";
 import { EditScopeFields } from "../shared/edit-scope-fields";
 import { ChangePreviewPanel } from "../shared/change-preview-panel";
+import { GeneratedShiftPicker, GeneratedShiftOption, shiftsFromPreview } from "../shared/generated-shift-picker";
 import { dutyScheduleService } from "@/service/duty-schedule.service";
 import { format } from "date-fns";
 import { FloatingLabelTextarea } from "../ui/floating-textarea";
@@ -278,6 +279,8 @@ export function DutyScheduleEditForm({
   const [serviceCreateOpen, setServiceCreateOpen] = useState(false);
   const [dutyTimeTypeCreateOpen, setDutyTimeTypeCreateOpen] = useState(false);
   const [effectiveDate, setEffectiveDate] = useState(format(new Date(), "yyyy-MM-dd"));
+  const [selectedDutyIds, setSelectedDutyIds] = useState<number[]>([]);
+  const [generatedShifts, setGeneratedShifts] = useState<GeneratedShiftOption[]>([]);
   const [weekdayGuards, setWeekdayGuards] = useState<Record<string, string>>({
     "1": "",
     "2": "",
@@ -291,6 +294,7 @@ export function DutyScheduleEditForm({
     will_change: { id: number; title: string; duty_date: string }[];
     locked: { id: number; title: string; duty_date: string }[];
     standing_schedule_changes: boolean;
+    shifts?: GeneratedShiftOption[];
   } | null>(null);
 
   // Redux states
@@ -358,8 +362,17 @@ export function DutyScheduleEditForm({
       action: "rewrite",
       effective_date: effectiveDate,
     })
-      .then((result) => setChangePreview(result.item))
-      .catch(() => setChangePreview(null));
+      .then((result) => {
+        const shifts = shiftsFromPreview(result.item);
+        setChangePreview(result.item);
+        setGeneratedShifts(shifts);
+        setSelectedDutyIds(shifts.filter((shift) => shift.can_edit).map((shift) => shift.id));
+      })
+      .catch(() => {
+        setChangePreview(null);
+        setGeneratedShifts([]);
+        setSelectedDutyIds([]);
+      });
   }, [isOpen, item?.id, effectiveDate]);
 
   useEffect(() => {
@@ -574,7 +587,12 @@ export function DutyScheduleEditForm({
         apply_scope: operationalUnchanged ? 'schedule_only' : 'future',
         effective_date: effectiveDate,
         details_only: operationalUnchanged,
+        duty_ids: operationalUnchanged ? undefined : selectedDutyIds,
       };
+
+      if (!operationalUnchanged && selectedDutyIds.length === 0) {
+        throw new Error("Select at least one current or upcoming shift to update.");
+      }
 
       const result = await dispatch(updateDutySchedule({
         id: item.id,
@@ -1229,6 +1247,14 @@ export function DutyScheduleEditForm({
               effectiveDate={effectiveDate}
               onEffectiveDateChange={setEffectiveDate}
               showThisShiftOption={false}
+              showEffectiveDate={false}
+              disabled={isLoading || isFetching}
+            />
+
+            <GeneratedShiftPicker
+              shifts={generatedShifts}
+              selectedIds={selectedDutyIds}
+              onChange={setSelectedDutyIds}
               disabled={isLoading || isFetching}
             />
 
@@ -1236,7 +1262,7 @@ export function DutyScheduleEditForm({
               willChange={changePreview?.will_change || []}
               locked={changePreview?.locked || []}
               standingScheduleChanges={changePreview?.standing_schedule_changes ?? true}
-              hint="Notes saved here copy onto unstarted future shifts. Site access codes and parking instructions stay on the site record."
+              hint="Only the selected current and upcoming shifts will receive the new times. Site access codes and parking instructions stay on the site record."
             />
 
             {/* Footer Actions */}

@@ -17,7 +17,7 @@ export interface Duty {
   site_location_id: number | null;
   duty_time_type_id: number | null;
   duty_type: string | null;
-  service_mode: 'continuous_shift' | 'patrol_visits';
+  service_mode: 'continuous_shift' | 'patrol_visits' | 'mobile_patrol';
   required_visits: number | null;
   required_hours: number;
   guard_pay_basis: 'per_shift' | 'per_hour' | 'per_visit' | null;
@@ -94,6 +94,7 @@ export interface UpdateDutyDto extends Partial<Duty> {
   apply_scope?: DutyEditScope;
   effective_date?: string;
   details_only?: boolean;
+  duty_ids?: number[];
 }
 
 export interface TwelveHourFallbackDto {
@@ -116,7 +117,7 @@ export interface DutyParams {
   duty_time_type_id?: number;
   duty_schedule_id?: number;
   source_type?: 'scheduled' | 'one_time' | 'manual' | 'exception';
-  service_mode?: 'continuous_shift' | 'patrol_visits';
+  service_mode?: 'continuous_shift' | 'patrol_visits' | 'mobile_patrol';
   duty_type?: 'day' | 'night' | string;
   status?: 'pending' | 'approved' | 'completed' | string;
   hide_completed?: boolean | number;

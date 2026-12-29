@@ -400,6 +400,10 @@ const liveTrackingSlice = createSlice({
 
       guard.online_status = status
       guard.last_ping_at = last_ping_at
+      if (status !== "online") {
+        guard.location = null
+        guard.location_hidden = true
+      }
 
       if (
         state.selectedGuard?.id === guard_id
@@ -409,6 +413,10 @@ const liveTrackingSlice = createSlice({
 
         state.selectedGuard.last_ping_at =
           last_ping_at
+        if (status !== "online") {
+          state.selectedGuard.location = null
+          state.selectedGuard.location_hidden = true
+        }
       }
 
       if (last_ping_at) {

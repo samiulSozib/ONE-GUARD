@@ -121,6 +121,19 @@ export const shiftOperationsService = {
       )
     ),
 
+  /** Approve or reject a pending early checkout request. */
+  reviewEarlyCheckout: (
+    requestId: number,
+    decision: "approve" | "reject",
+    reviewNote: string
+  ): Promise<{ item: Record<string, unknown> }> =>
+    handleApiResponse(
+      api.post<ApiResponse<{ item: Record<string, unknown> }>>(
+        `/admin/early-checkout-requests/${requestId}/${decision}`,
+        reviewNote ? { review_note: reviewNote } : {}
+      )
+    ),
+
   /**
    * 4-6. Export Shift Operations
    *

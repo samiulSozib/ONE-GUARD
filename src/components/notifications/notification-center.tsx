@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEven
 import { usePathname, useRouter } from "next/navigation"
 import { formatDistanceToNow } from "date-fns"
 import {
+  Activity,
   Bell,
+  ClipboardCheck,
   BellOff,
   CheckCheck,
   GripVertical,
@@ -24,6 +26,7 @@ import { cn } from "@/lib/utils"
 import {
   NOTIFICATION_KIND_META,
   NotificationKind,
+  notificationDestination,
 } from "@/lib/notificationKinds"
 import {
   SocketNotification,
@@ -33,6 +36,8 @@ import {
 const KIND_ORDER: NotificationKind[] = [
   "sos",
   "geofence",
+  "operations",
+  "activity",
   "status",
   "connection",
   "other",
@@ -53,6 +58,14 @@ function kindCardClass(kind: NotificationKind, unread: boolean) {
         "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-50",
         unread && "ring-2 ring-amber-200"
       )
+    case "operations":
+      return cn(
+        base,
+        "border-sky-300 bg-sky-50 text-sky-950 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-50",
+        unread && "ring-2 ring-sky-200"
+      )
+    case "activity":
+      return cn(base, "border-border bg-muted/40", unread && "ring-1 ring-primary/20")
     case "status":
       return cn(
         base,
@@ -96,6 +109,8 @@ function defaultPanelPosition() {
 function KindIcon({ kind }: { kind: NotificationKind }) {
   if (kind === "sos") return <ShieldAlert className="h-4 w-4" />
   if (kind === "geofence") return <MapPin className="h-4 w-4" />
+  if (kind === "operations") return <ClipboardCheck className="h-4 w-4" />
+  if (kind === "activity") return <Activity className="h-4 w-4" />
   if (kind === "status") return <Bell className="h-4 w-4" />
   if (kind === "connection") return <Wifi className="h-4 w-4" />
   return <Bell className="h-4 w-4" />
@@ -128,6 +143,11 @@ function MessageCard({
           <p className={cn("mt-1 text-xs leading-relaxed", notification.kind === "sos" ? "text-white/90" : "text-muted-foreground")}>
             {notification.message}
           </p>
+          {(notification.kind === "operations" || notification.kind === "activity") && notificationDestination(notification) ? (
+            <span className="mt-1.5 inline-block text-[11px] font-semibold underline underline-offset-2">
+              {notificationDestination(notification)?.label}
+            </span>
+          ) : null}
         </div>
       </div>
     </button>
@@ -296,10 +316,13 @@ export function NotificationCenter({ variant = "floating" }: { variant?: "floati
 
   const openNotification = (notification: SocketNotification) => {
     markAsRead(notification.id)
-    const guardId = notification.data?.guard_id
-    if (guardId) {
-      router.push(`/guard-live-map?guardId=${guardId}`)
+    const destination = notificationDestination(notification)
+    if (!destination) return
+    router.push(destination.href)
+    if (destination.href.startsWith("/guard-live-map")) {
       openCenter(notification.conversationKey)
+    } else if (variant === "floating") {
+      closeCenter()
     }
   }
 
@@ -423,7 +446,7 @@ export function NotificationCenter({ variant = "floating" }: { variant?: "floati
             <div className="space-y-1 p-2">
               {conversations.length === 0 ? (
                 <div className="px-3 py-10 text-center text-xs text-muted-foreground">
-                  No saved alerts yet. Duty-area, SOS, and status messages will collect here.
+                  No saved alerts yet. Guard activity, incidents, duty-area, SOS, and status messages will collect here.
                 </div>
               ) : (
                 conversations.map((conversation) => (
@@ -504,6 +527,7 @@ export function NotificationCenter({ variant = "floating" }: { variant?: "floati
   }
 
   const hideFloatingInbox = pathname?.startsWith("/notifications")
+  const incomingDestination = incomingAlert ? notificationDestination(incomingAlert) : null
 
   return (
     <>
@@ -537,17 +561,18 @@ export function NotificationCenter({ variant = "floating" }: { variant?: "floati
                   >
                     Open
                   </Button>
-                  {incomingAlert.data?.guard_id ? (
+                  {incomingDestination ? (
                     <Button
                       size="sm"
                       variant={incomingAlert.kind === "sos" ? "secondary" : "outline"}
                       className="h-7"
                       onClick={() => {
-                        router.push(`/guard-live-map?guardId=${incomingAlert.data?.guard_id}`)
+                        router.push(incomingDestination.href)
+                        markAsRead(incomingAlert.id)
                         dismissIncoming()
                       }}
                     >
-                      Live map
+                      {incomingDestination.label}
                     </Button>
                   ) : null}
                 </div>

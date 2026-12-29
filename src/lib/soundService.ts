@@ -73,6 +73,11 @@ class SoundService {
           { frequency: 740, duration: 0.12, type: "triangle", gain: 0.08 },
           { frequency: 520, duration: 0.18, type: "triangle", gain: 0.08, delay: 0.16 },
         ]
+      case "operations":
+        return [
+          { frequency: 784, duration: 0.12, type: "sine", gain: 0.08 },
+          { frequency: 988, duration: 0.16, type: "sine", gain: 0.08, delay: 0.15 },
+        ]
       case "status":
         return [
           { frequency: 660, duration: 0.1, type: "sine", gain: 0.06 },

@@ -342,6 +342,8 @@ export function SocketNotificationProvider({ children }: { children: React.React
         soundService.playKind(kind)
       }
 
+      if (kind === "activity" && !prefs.sounds.activity) return
+
       setIncomingAlert(next)
     },
     [prefs]
@@ -418,6 +420,8 @@ export function SocketNotificationProvider({ children }: { children: React.React
         visible: {
           sos: nextVisible,
           geofence: nextVisible,
+          operations: nextVisible,
+          activity: nextVisible,
           status: nextVisible,
           connection: nextVisible,
           other: nextVisible,
@@ -429,7 +433,7 @@ export function SocketNotificationProvider({ children }: { children: React.React
   const showNotifications = useCallback(() => {
     setPrefs((prev) => ({
       ...prev,
-      visible: { ...prev.visible, sos: true, geofence: true, status: true, other: true },
+      visible: { ...prev.visible, sos: true, geofence: true, operations: true, activity: true, status: true, other: true },
     }))
   }, [])
 
@@ -439,6 +443,8 @@ export function SocketNotificationProvider({ children }: { children: React.React
       visible: {
         sos: false,
         geofence: false,
+        operations: false,
+        activity: false,
         status: false,
         connection: false,
         other: false,
