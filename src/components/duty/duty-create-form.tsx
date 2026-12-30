@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import {
     Dialog,
     DialogContent,
+    DialogTitle,
     DialogTrigger,
 } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
@@ -128,51 +129,19 @@ const TimezoneInfo = ({ siteTimezone }: { siteTimezone?: string }) => {
 
     if (!siteTimezone) return null
 
-    const formatTime = (date: Date, timezone?: string) => {
-        return date.toLocaleTimeString('en-US', {
-            timeZone: timezone,
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-            hour12: true
-        })
-    }
-
-    const getTimezoneName = (tz: string) => {
-        return tz.split('/').pop()?.replace('_', ' ') || tz
-    }
+    const siteTime = currentTime.toLocaleTimeString('en-US', {
+        timeZone: siteTimezone,
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+    })
+    const siteName = siteTimezone.split('/').pop()?.replace('_', ' ') || siteTimezone
 
     return (
-        <div className="w-full p-3 sm:p-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
-            <div className="flex items-center gap-2 mb-2 sm:mb-3">
-                <ClockIcon className="h-4 w-4 sm:h-5 sm:w-5 text-blue-600 dark:text-blue-400" />
-                <span className="text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">Timezone Information</span>
-            </div>
-            <div className="grid grid-cols-1 xs:grid-cols-2 gap-2 sm:gap-3 text-sm">
-                <div className="p-2 sm:p-3 bg-white dark:bg-gray-800 rounded-md border border-blue-100 dark:border-blue-900">
-                    <div className="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400 flex flex-wrap items-center justify-between gap-1">
-                        <span>Site Time</span>
-                        <span className="font-medium text-blue-600 dark:text-blue-400 truncate max-w-[100px] sm:max-w-none">
-                            {getTimezoneName(siteTimezone)}
-                        </span>
-                    </div>
-                    <div className="font-mono font-semibold text-blue-600 dark:text-blue-400 mt-1 text-sm sm:text-base">
-                        {formatTime(currentTime, siteTimezone)}
-                    </div>
-                </div>
-                <div className="p-2 sm:p-3 bg-white dark:bg-gray-800 rounded-md border border-green-100 dark:border-green-900">
-                    <div className="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400 flex flex-wrap items-center justify-between gap-1">
-                        <span>Device Time</span>
-                        <span className="font-medium text-green-600 dark:text-green-400 truncate max-w-[100px] sm:max-w-none">
-                            {getTimezoneName(deviceTimezone)}
-                        </span>
-                    </div>
-                    <div className="font-mono font-semibold text-green-600 dark:text-green-400 mt-1 text-sm sm:text-base">
-                        {formatTime(currentTime)}
-                    </div>
-                </div>
-            </div>
-        </div>
+        <p className="text-xs text-muted-foreground">
+            Site time {siteTime} · {siteName}
+            {deviceTimezone !== siteTimezone ? ` · Your time ${currentTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}` : ""}
+        </p>
     )
 }
 
@@ -185,6 +154,7 @@ export function DutyCreateForm({
 }: DutyCreateFormProps) {
     const dispatch = useAppDispatch()
     const [isLoading, setIsLoading] = useState(false)
+    const [moreOptionsOpen, setMoreOptionsOpen] = useState(false)
 
     // Redux states for dropdown data
     const { sites, isLoading: sitesLoading } = useAppSelector((state) => state.site)
@@ -605,23 +575,19 @@ export function DutyCreateForm({
                     {trigger}
                 </DialogTrigger>
 
-                <DialogContent className="w-[95vw] sm:max-w-[800px] max-w-[95vw] mx-auto max-h-[90vh] overflow-y-auto dark:bg-gray-900 p-3 sm:p-6">
-                    {/* Header */}
-                    <div className="flex items-center gap-2 text-base sm:text-lg font-semibold mb-3 sm:mb-6">
-                        <Image src="/images/logo.png" alt="" width={20} height={20} className="sm:w-6 sm:h-6" />
-                        <span className="whitespace-nowrap">Add Duty</span>
+                <DialogContent className="flex max-h-[92vh] w-[96vw] max-w-[96vw] flex-col gap-3 overflow-hidden p-4 sm:max-w-[1100px] dark:bg-gray-900">
+                    <div className="flex items-center justify-between gap-2 border-b pb-2 text-base font-semibold">
+                        <DialogTitle className="flex items-center gap-2 text-base">
+                            <Image src="/images/logo.png" alt="" width={20} height={20} />
+                            Add Duty
+                        </DialogTitle>
+                        <TimezoneInfo siteTimezone={selectedSiteTimezone} />
                     </div>
 
-                    {/* Timezone Display - Full Width at Top */}
-                    <TimezoneInfo siteTimezone={selectedSiteTimezone} />
-
-                    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 sm:space-y-6 mt-4 sm:mt-6">
-                        <div className="mb-4 sm:mb-6">
-                            <h3 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3 sm:mb-4">
-                                Duty Information
-                            </h3>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 md:gap-6">
-                                <div className="sm:col-span-2 lg:col-span-3">
+                    <form onSubmit={handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+                        <div>
+                            <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+                                <div className="col-span-2">
                                     <FloatingLabelInput
                                         label="Title"
                                         {...register("title")}
@@ -691,12 +657,8 @@ export function DutyCreateForm({
                             </div>
                         </div>
 
-                        {/* Service Mode Section */}
-                        <div className="mb-4 sm:mb-6">
-                            <h3 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3 sm:mb-4">
-                                Service Mode
-                            </h3>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                        <div>
+                            <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
                                 <div className="space-y-2">
                                     <Label htmlFor="service_mode" className="text-sm font-medium text-gray-700 dark:text-gray-300">
                                         Service Mode *
@@ -736,29 +698,13 @@ export function DutyCreateForm({
                                             error={errors.required_visits?.message}
                                             disabled={isLoading}
                                         />
-                                        <p className="text-xs text-gray-500">
-                                            Number of patrol visits required during the time window
-                                        </p>
                                     </div>
                                 )}
                             </div>
-
-                            {isPatrolMode && (
-                                <div className="mt-3 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
-                                    <p className="text-xs text-blue-700 dark:text-blue-300">
-                                        <strong>Patrol Mode:</strong> The guard will make {formValues.required_visits || 'N/A'} visit(s) during the time window.
-                                        The start and end times define the <strong>allowed visit window</strong>, not continuous working hours.
-                                    </p>
-                                </div>
-                            )}
                         </div>
 
-                        {/* Duty Type Section */}
-                        <div className="mb-4 sm:mb-6">
-                            <h3 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3 sm:mb-4">
-                                Duty Details
-                            </h3>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 md:gap-6">
+                        <div>
+                            <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
                                 <div className="space-y-2">
                                     <Label htmlFor="duty_type" className="text-sm font-medium text-gray-700 dark:text-gray-300">
                                         Duty Type *
@@ -790,17 +736,9 @@ export function DutyCreateForm({
                             </div>
                         </div>
 
-                        {/* Date & Time Section */}
-                        <div className="mb-4 sm:mb-6">
-                            <h3 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3 sm:mb-4">
-                                Date & Time
-                            </h3>
-
-                            <div className="mb-4 sm:mb-6">
-                                <h4 className="text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 sm:mb-3">
-                                    Start Date & Time
-                                </h4>
-                                <div className="grid grid-cols-1 xs:grid-cols-2 gap-3 sm:gap-4">
+                        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+                            <div>
+                                <div className="grid grid-cols-2 gap-2">
                                     <div className="space-y-2">
                                         <Label htmlFor="start_date" className="text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">
                                             Date *
@@ -850,11 +788,8 @@ export function DutyCreateForm({
                                 </div>
                             </div>
 
-                            <div className="mb-4 sm:mb-6">
-                                <h4 className="text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 sm:mb-3">
-                                    End Date & Time
-                                </h4>
-                                <div className="grid grid-cols-1 xs:grid-cols-2 gap-3 sm:gap-4">
+                            <div>
+                                <div className="grid grid-cols-2 gap-2">
                                     <div className="space-y-2">
                                         <Label htmlFor="end_date" className="text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">
                                             Date *
@@ -901,11 +836,8 @@ export function DutyCreateForm({
                                 </div>
                             </div>
 
-                            <div className="mb-4 sm:mb-6">
-                                <h4 className="text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 sm:mb-3">
-                                    Mandatory Check-in
-                                </h4>
-                                <div className="grid grid-cols-1 xs:grid-cols-2 gap-3 sm:gap-4">
+                            <div className="col-span-2 md:col-span-4">
+                                <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
                                     <div className="space-y-2">
                                         <Label htmlFor="checkin_date" className="text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">
                                             Date *
@@ -953,24 +885,18 @@ export function DutyCreateForm({
                             </div>
                         </div>
 
-                        {/* Notes Section */}
-                        <div className="mb-4 sm:mb-6">
-                            <h3 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3 sm:mb-4">
-                                Additional Information
-                            </h3>
-                            <div className="space-y-2">
-                                <Label htmlFor="notes" className="text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">
-                                    Notes (Optional)
-                                </Label>
-                                <FloatingLabelTextarea
-                                    label="Add any additional notes or instructions..."
-                                    rows={3}
-                                    {...register("notes")}
-                                    disabled={isLoading}
-                                    className="resize-none text-xs sm:text-sm"
-                                />
-                            </div>
-                        </div>
+                        <button type="button" className="self-start text-xs font-medium text-[#5F0015] underline" onClick={() => setMoreOptionsOpen((open) => !open)}>
+                            {moreOptionsOpen ? "Hide notes" : "Notes"}
+                        </button>
+                        {moreOptionsOpen && (
+                            <FloatingLabelTextarea
+                                label="Notes (Optional)"
+                                rows={2}
+                                {...register("notes")}
+                                disabled={isLoading}
+                                className="resize-none text-xs sm:text-sm"
+                            />
+                        )}
 
                         {/* Footer Actions */}
                         <DialogActionFooter

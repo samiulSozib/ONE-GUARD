@@ -139,6 +139,9 @@ export default function MobilePatrolCreateDialog({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
+  const [openStop, setOpenStop] = useState<number | null>(null);
+  const [addVehicleOpen, setAddVehicleOpen] = useState(false);
+  const [routeDetailsOpen, setRouteDetailsOpen] = useState(false);
   const requestId = useRef(0);
 
   const endDate = customEndDate || autoEndDate(startDate, startTime, endTime);
@@ -304,6 +307,7 @@ export default function MobilePatrolCreateDialog({
     setRouteName(""); setGuardId(""); setVehicleId(""); setStartDate(localDate(new Date())); setCustomEndDate("");
     setStartTime("18:00"); setEndTime("06:00"); setRecurrence("once"); setRepeatUntil(""); setInstructions("");
     setPublishStatus("published"); setStops([emptyStop()]); setPreview(null); setDrivingRoute(null); setNotice(""); setError("");
+    setOpenStop(null); setAddVehicleOpen(false); setRouteDetailsOpen(false);
   };
 
   const capacityWarning = (preview?.warnings || []).find((w: string) => !/unavailable/i.test(w));
@@ -358,229 +362,163 @@ export default function MobilePatrolCreateDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent aria-describedby={undefined} className="max-h-[92vh] overflow-y-auto sm:max-w-5xl">
+      <DialogContent aria-describedby={undefined} className="flex max-h-[92vh] flex-col gap-3 overflow-hidden p-4 sm:max-w-6xl">
         <DialogHeader>
           <DialogTitle>Mobile Security Patrol</DialogTitle>
         </DialogHeader>
-        <div className="min-w-0 space-y-4">
-          <div className="grid gap-3 md:grid-cols-2">
-            <Field label="Patrol Route Name *"><Input value={routeName} onChange={(e) => setRouteName(e.target.value)} /></Field>
-            <Field label="Assigned Officer *">
-              <select className={selectClass} value={guardId} onChange={(e) => setGuardId(e.target.value)}>
-                <option value="">Select Officer</option>
-                {options.guards?.map((guard: any) => <option key={guard.id} value={guard.id}>{guard.full_name}</option>)}
-              </select>
-            </Field>
-            <div className="md:col-span-2">
-              <Field label="Patrol Vehicle *">
+        <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.8fr)]">
+          <div className="min-w-0 space-y-2">
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+              <Field label="Route Name *" className="col-span-2"><Input className="h-8" value={routeName} onChange={(e) => setRouteName(e.target.value)} /></Field>
+              <Field label="Officer *">
+                <select className={selectClass} value={guardId} onChange={(e) => setGuardId(e.target.value)}>
+                  <option value="">Select Officer</option>
+                  {options.guards?.map((guard: any) => <option key={guard.id} value={guard.id}>{guard.full_name}</option>)}
+                </select>
+              </Field>
+              <Field label="Vehicle *">
                 <select className={selectClass} value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
                   <option value="">Select Vehicle</option>
                   {options.vehicles?.map((vehicle: any) => <option key={vehicle.id} value={vehicle.id}>{vehicle.name}{vehicle.plate_number ? ` (${vehicle.plate_number})` : ""}</option>)}
                 </select>
               </Field>
-              <div className="mt-2 flex flex-wrap gap-2 sm:flex-nowrap">
-                <Input aria-label="New vehicle name" placeholder="New vehicle name" value={vehicleName} onChange={(e) => setVehicleName(e.target.value)} />
-                <Input aria-label="Plate number" placeholder="Plate number (optional)" value={vehiclePlate} onChange={(e) => setVehiclePlate(e.target.value)} />
-                <Button type="button" variant="outline" disabled={!vehicleName.trim()} onClick={addVehicle}>Add Vehicle</Button>
-              </div>
+              <Field label="Start Date *"><Input className="h-8" type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setCustomEndDate(""); }} /></Field>
+              <Field label="End Date *"><Input className="h-8" type="date" min={startDate} value={endDate} onChange={(e) => setCustomEndDate(e.target.value)} /></Field>
+              <Field label="Start *"><Input className="h-8" type="time" value={startTime} onChange={(e) => { setStartTime(e.target.value); setCustomEndDate(""); }} /></Field>
+              <Field label="End *"><Input className="h-8" type="time" value={endTime} onChange={(e) => { setEndTime(e.target.value); setCustomEndDate(""); }} /></Field>
+              <Field label="Repeats">
+                <select className={selectClass} value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
+                  <option value="once">One-Time</option>
+                  <option value="daily">Every Night</option>
+                  <option value="weekdays">Weekdays</option>
+                  <option value="weekends">Weekends</option>
+                  <option value="weekly">Weekly</option>
+                </select>
+              </Field>
+              <Field label="Status">
+                <select className={selectClass} value={publishStatus} onChange={(e) => setPublishStatus(e.target.value)}>
+                  <option value="published">Published</option>
+                  <option value="draft">Draft</option>
+                </select>
+              </Field>
+              {recurrence !== "once" && <Field label="Repeat Until"><Input className="h-8" type="date" min={startDate} value={repeatUntil} onChange={(e) => setRepeatUntil(e.target.value)} /></Field>}
             </div>
-            <Field label="Start Date *"><Input type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setCustomEndDate(""); }} /></Field>
-            <Field label="End Date *"><Input type="date" min={startDate} value={endDate} onChange={(e) => setCustomEndDate(e.target.value)} /></Field>
-            <Field label="Shift Start Time *"><Input type="time" value={startTime} onChange={(e) => { setStartTime(e.target.value); setCustomEndDate(""); }} /></Field>
-            <Field label="Shift End Time *"><Input type="time" value={endTime} onChange={(e) => { setEndTime(e.target.value); setCustomEndDate(""); }} /></Field>
-            <Field label="Recurring Schedule">
-              <select className={selectClass} value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
-                <option value="once">One-Time Shift</option>
-                <option value="daily">Every Night</option>
-                <option value="weekdays">Weekdays</option>
-                <option value="weekends">Weekends</option>
-                <option value="weekly">Weekly</option>
-              </select>
-            </Field>
-            <Field label="Status">
-              <select className={selectClass} value={publishStatus} onChange={(e) => setPublishStatus(e.target.value)}>
-                <option value="published">Published</option>
-                <option value="draft">Draft</option>
-              </select>
-            </Field>
-            {recurrence !== "once" && (
-              <>
-                <Field label="Repeat Until"><Input type="date" min={startDate} value={repeatUntil} onChange={(e) => setRepeatUntil(e.target.value)} /></Field>
-                <p className="self-end text-sm text-muted-foreground">Leave blank to keep repeating. Shifts are generated two weeks ahead.</p>
-              </>
+            <button type="button" className="text-xs font-medium text-[#5F0015] underline" onClick={() => setAddVehicleOpen((open) => !open)}>{addVehicleOpen ? "Hide new vehicle" : "Add vehicle"}</button>
+            {addVehicleOpen && (
+              <div className="flex flex-wrap gap-2">
+                <Input className="h-8" aria-label="New vehicle name" placeholder="Vehicle name" value={vehicleName} onChange={(e) => setVehicleName(e.target.value)} />
+                <Input className="h-8" aria-label="Plate number" placeholder="Plate" value={vehiclePlate} onChange={(e) => setVehiclePlate(e.target.value)} />
+                <Button type="button" size="sm" variant="outline" disabled={!vehicleName.trim()} onClick={addVehicle}>Save vehicle</Button>
+              </div>
             )}
-            <Field label="General Patrol Instructions" className="md:col-span-2"><Textarea value={instructions} onChange={(e) => setInstructions(e.target.value)} /></Field>
-          </div>
-          {stops[0] && selectedSite(stops[0])?.timezone && (
-            <p className="text-xs text-muted-foreground">All times use the first location&apos;s time zone: {selectedSite(stops[0]).timezone}.</p>
-          )}
-
-          <h3 className="font-semibold">Patrol Locations</h3>
-
-          {stops.map((stop, index) => {
-            const client = findClient(stop);
-            const site = selectedSite(stop);
-            const coords = coordinates(stop);
-            const services: any[] = site?.contract_services || [];
-            const span = windowOf(stop);
-            const customWindow = Boolean(stop.window_start || stop.window_end);
-            return (
-              <div key={stop.key} className="rounded-lg border p-3">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 font-semibold">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#5F0015] text-xs text-white">{index + 1}</span>
-                    {site?.name || "Patrol Location"}
-                  </div>
-                  <div className="flex gap-2">
-                    <Button type="button" size="sm" variant="outline" disabled={index === 0} onClick={() => move(index, -1)}>Move Up</Button>
-                    <Button type="button" size="sm" variant="outline" disabled={index === stops.length - 1} onClick={() => move(index, 1)}>Move Down</Button>
-                    <Button type="button" size="sm" variant="outline" disabled={stops.length === 1} onClick={() => setStops((current) => current.filter((_, i) => i !== index))}>Remove</Button>
-                  </div>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <Field label="Client *" className="lg:col-span-2">
-                    <select className={selectClass} value={stop.client_id} onChange={(e) => updateStop(index, { client_id: e.target.value, site_id: "", site_location_id: "", ...billingFor(stop, null, "") })}>
-                      <option value="">Select client</option>
+            {stops[0] && selectedSite(stops[0])?.timezone && (
+              <p className="text-xs text-muted-foreground">Times use {selectedSite(stops[0]).timezone}.</p>
+            )}
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold">Stops</h3>
+              <Button type="button" size="sm" variant="outline" onClick={() => setStops((current) => [...current, emptyStop()])}>+ Add stop</Button>
+            </div>
+            {stops.map((stop, index) => {
+              const client = findClient(stop);
+              const site = selectedSite(stop);
+              const coords = coordinates(stop);
+              const services: any[] = site?.contract_services || [];
+              const span = windowOf(stop);
+              return (
+                <div key={stop.key} className="rounded-md border p-2">
+                  <div className="grid grid-cols-2 items-end gap-2 md:grid-cols-6">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#5F0015] text-xs text-white">{index + 1}</span>
+                    <select aria-label={`Stop ${index + 1} client`} className={selectClass} value={stop.client_id} onChange={(e) => updateStop(index, { client_id: e.target.value, site_id: "", site_location_id: "", ...billingFor(stop, null, "") })}>
+                      <option value="">Client</option>
                       {options.clients?.map((item: any) => <option key={item.id} value={item.id}>{item.name}</option>)}
                     </select>
-                  </Field>
-                  <Field label="Service Location *" className="lg:col-span-2">
-                    <select className={selectClass} value={stop.site_id} onChange={(e) => {
+                    <select aria-label={`Stop ${index + 1} location`} className={selectClass} value={stop.site_id} onChange={(e) => {
                       const nextSite = client?.sites?.find((item: any) => String(item.id) === e.target.value);
                       updateStop(index, { site_id: e.target.value, site_location_id: "", ...billingFor(stop, nextSite, "") });
                     }}>
-                      <option value="">Select location</option>
+                      <option value="">Location</option>
                       {client?.sites?.map((item: any) => <option key={item.id} value={item.id}>{item.name}</option>)}
                     </select>
-                  </Field>
-                  <Field label="Registered Location" className="lg:col-span-2">
-                    <select className={selectClass} value={stop.site_location_id} onChange={(e) => {
-                      const specific = services.some((item) => item.site_location_id);
-                      updateStop(index, { site_location_id: e.target.value, ...(specific && stop.contract_service_id ? billingFor(stop, site, e.target.value) : {}) });
-                    }}>
-                      <option value="">Site coordinates</option>
-                      {site?.locations?.map((item: any) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                    </select>
-                  </Field>
-                  <Field label="GPS Coordinates" className="lg:col-span-2">
-                    <Input readOnly value={Number.isFinite(coords.latitude) && Number.isFinite(coords.longitude) ? `${coords.latitude}, ${coords.longitude}` : site ? "No GPS coordinates saved" : ""} />
-                  </Field>
-                  <Field label="Service Address" className="sm:col-span-2 lg:col-span-4"><Input readOnly value={site?.address || ""} /></Field>
-                  {numberField(index, "required_visits", "Required Visits Per Shift *", 1)}
-                  {numberField(index, "minimum_stay_minutes", "Minimum Stay (Minutes) *", 1)}
-                  {numberField(index, "minimum_interval_minutes", "Minimum Visit Interval (Minutes)", 0)}
-                  {numberField(index, "geofence_radius_meters", "Geofence Radius (Meters)", 1)}
-                  <Field label="Patrol Window Start *"><Input type="time" value={span.window_start} onChange={(e) => updateStop(index, { ...span, window_start: e.target.value })} /></Field>
-                  <Field label="Patrol Window End *"><Input type="time" value={span.window_end} onChange={(e) => updateStop(index, { ...span, window_end: e.target.value })} /></Field>
-                  {numberField(index, "required_photos", "Minimum Required Photos", 0)}
-                  <Field label="Billing Rate Per Visit"><Input type="number" min={0} step="0.01" value={stop.billing_rate} onChange={(e) => updateStop(index, { billing_rate: e.target.value })} /></Field>
-                  {services.length > 0 && (
-                    <Field label="Contract Service" className="sm:col-span-2 lg:col-span-4">
-                      <select className={selectClass} value={stop.contract_service_id} onChange={(e) => {
-                        const service = services.find((item) => String(item.id) === e.target.value);
-                        updateStop(index, { contract_service_id: e.target.value, billing_rate: service ? String(service.selling_rate ?? "") : stop.billing_rate });
-                      }}>
-                        <option value="">No contract service</option>
-                        {services.map((item) => (
-                          <option key={item.id} value={item.id}>
-                            Contract service #{item.id} · {item.selling_rate}{item.site_location_id ? ` · ${site?.locations?.find((l: any) => l.id === item.site_location_id)?.name || "location"}` : ""}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
-                  )}
-                  <Field label="Site-Specific Patrol Instructions" className="sm:col-span-2 lg:col-span-4"><Textarea value={stop.instructions} onChange={(e) => updateStop(index, { instructions: e.target.value })} /></Field>
-                </div>
-                <div className="mt-2 flex flex-wrap justify-between gap-2 text-sm text-muted-foreground">
-                  <span>Total Inspection Time: {duration(stop.required_visits * stop.minimum_stay_minutes)}</span>
-                  {customWindow
-                    ? <button type="button" className="underline" onClick={() => updateStop(index, { window_start: "", window_end: "" })}>Use shift times as the window</button>
-                    : <span>Window follows the shift times.</span>}
-                </div>
-              </div>
-            );
-          })}
-
-          <Button type="button" variant="outline" onClick={() => setStops((current) => [...current, emptyStop()])}>+ Add Patrol Location</Button>
-        </div>
-
-        <div className="min-w-0 space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="mr-auto font-semibold">Patrol Route{previewing ? <span className="ml-2 text-sm font-normal text-muted-foreground">Calculating…</span> : null}</h3>
-            <Button type="button" variant="outline" onClick={() => refreshPreview(false)}>Show Route</Button>
-            <Button type="button" variant="outline" disabled={stops.length < 3} title={stops.length < 3 ? "Add three or more locations to optimize" : undefined} onClick={() => refreshPreview(true)}>Optimize Route</Button>
-          </div>
-          {notice && <p className="text-sm text-green-700">{notice}</p>}
-          {preview && !problem && (
-            <>
-              <div className="grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
-                {[
-                  ["Total Clients", preview.clients],
-                  ["Service Locations", preview.locations],
-                  ["Required Visits", preview.visits],
-                  ["Shift Length", duration(preview.shift_minutes)],
-                  ["Inspection Time", duration(preview.inspection_minutes)],
-                  ["Driving Time", duration(preview.driving_minutes)],
-                  ["Driving Distance", `${Math.round((preview.distance_meters || 0) / 100) / 10} km`],
-                  ["Remaining Capacity", duration(preview.remaining_minutes)],
-                ].map(([label, value]) => (
-                  <div key={label} className="rounded-lg bg-muted p-3">
-                    <div className="text-xs text-muted-foreground">{label}</div>
-                    <div className="text-base font-semibold">{value}</div>
+                    <Input aria-label={`Stop ${index + 1} visits`} className="h-8" type="number" min={1} value={stop.required_visits} onChange={(e) => updateStop(index, { required_visits: Number(e.target.value) })} />
+                    <Input aria-label={`Stop ${index + 1} stay minutes`} className="h-8" type="number" min={1} value={stop.minimum_stay_minutes} onChange={(e) => updateStop(index, { minimum_stay_minutes: Number(e.target.value) })} />
+                    <Input aria-label={`Stop ${index + 1} rate`} className="h-8" type="number" min={0} step="0.01" placeholder="Rate" value={stop.billing_rate} onChange={(e) => updateStop(index, { billing_rate: e.target.value })} />
                   </div>
-                ))}
-              </div>
-              {(preview.warnings || []).map((warning: string) => (
-                <div key={warning} role="alert" className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
-                  <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
-                  {warning}
+                  <div className="mt-1 flex flex-wrap gap-2 text-xs">
+                    <button type="button" className="underline" disabled={index === 0} onClick={() => move(index, -1)}>Up</button>
+                    <button type="button" className="underline" disabled={index === stops.length - 1} onClick={() => move(index, 1)}>Down</button>
+                    <button type="button" className="underline" disabled={stops.length === 1} onClick={() => setStops((current) => current.filter((_, i) => i !== index))}>Remove</button>
+                    <button type="button" className="underline" onClick={() => setOpenStop(openStop === index ? null : index)}>{openStop === index ? "Hide details" : "Details"}</button>
+                    <span className="text-muted-foreground">{stop.required_visits} visits · {stop.minimum_stay_minutes} min stay</span>
+                  </div>
+                  {openStop === index && (
+                    <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-4">
+                      <Field label="Registered Location" className="col-span-2">
+                        <select className={selectClass} value={stop.site_location_id} onChange={(e) => {
+                          const specific = services.some((item) => item.site_location_id);
+                          updateStop(index, { site_location_id: e.target.value, ...(specific && stop.contract_service_id ? billingFor(stop, site, e.target.value) : {}) });
+                        }}>
+                          <option value="">Site coordinates</option>
+                          {site?.locations?.map((item: any) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                        </select>
+                      </Field>
+                      <Field label="GPS" className="col-span-2"><Input className="h-8" readOnly value={Number.isFinite(coords.latitude) && Number.isFinite(coords.longitude) ? `${coords.latitude}, ${coords.longitude}` : ""} /></Field>
+                      <Field label="Address" className="col-span-2 md:col-span-4"><Input className="h-8" readOnly value={site?.address || ""} /></Field>
+                      {numberField(index, "minimum_interval_minutes", "Interval min", 0)}
+                      {numberField(index, "geofence_radius_meters", "Radius m", 1)}
+                      <Field label="Window Start"><Input className="h-8" type="time" value={span.window_start} onChange={(e) => updateStop(index, { ...span, window_start: e.target.value })} /></Field>
+                      <Field label="Window End"><Input className="h-8" type="time" value={span.window_end} onChange={(e) => updateStop(index, { ...span, window_end: e.target.value })} /></Field>
+                      {numberField(index, "required_photos", "Photos", 0)}
+                      {services.length > 0 && (
+                        <Field label="Contract" className="col-span-2">
+                          <select className={selectClass} value={stop.contract_service_id} onChange={(e) => {
+                            const service = services.find((item) => String(item.id) === e.target.value);
+                            updateStop(index, { contract_service_id: e.target.value, billing_rate: service ? String(service.selling_rate ?? "") : stop.billing_rate });
+                          }}>
+                            <option value="">No contract</option>
+                            {services.map((item) => <option key={item.id} value={item.id}>{item.selling_rate}</option>)}
+                          </select>
+                        </Field>
+                      )}
+                      <Field label="Stop instructions" className="col-span-2 md:col-span-4"><Input className="h-8" value={stop.instructions} onChange={(e) => updateStop(index, { instructions: e.target.value })} /></Field>
+                    </div>
+                  )}
                 </div>
-              ))}
-            </>
-          )}
-          <MobilePatrolMap
-            points={points}
-            polylines={problem ? [] : preview?.route?.polylines || []}
-            drawDrivingRoute
-            onDrivingRoute={(route) => setDrivingRoute((current) => (current?.routeKey === route.routeKey ? current : route))}
-          />
-          {stops.length > 0 && (
-            <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b text-left">
-                    {["Stop", "Client", "Location", "Visits", "Stay / Visit", "Time Window", "Total Stay", "Rate / Visit"].map((h) => <th key={h} className="p-2">{h}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {stops.map((stop, index) => (
-                    <tr key={stop.key} className="border-b last:border-0">
-                      <td className="p-2">{index + 1}</td>
-                      <td className="p-2">{findClient(stop)?.name || "—"}</td>
-                      <td className="p-2">{selectedSite(stop)?.name || "—"}</td>
-                      <td className="p-2">{stop.required_visits}</td>
-                      <td className="p-2 whitespace-nowrap">{stop.minimum_stay_minutes} min</td>
-                      <td className="p-2 whitespace-nowrap">{windowOf(stop).window_start} - {windowOf(stop).window_end}</td>
-                      <td className="p-2 whitespace-nowrap">{duration(stop.required_visits * stop.minimum_stay_minutes)}</td>
-                      <td className="p-2">{stop.billing_rate || "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              );
+            })}
+            <Field label="Route instructions"><Input className="h-8" value={instructions} onChange={(e) => setInstructions(e.target.value)} /></Field>
+          </div>
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="mr-auto text-sm font-semibold">Route{previewing ? " …" : ""}</h3>
+              <Button type="button" size="sm" variant="outline" disabled={stops.length < 3} onClick={() => refreshPreview(true)}>Optimize</Button>
             </div>
-          )}
-          {!problem && preview?.sequence?.length > stops.length && (
-            <details className="rounded-lg border p-3 text-sm">
-              <summary className="cursor-pointer font-medium">Planned visit order ({preview.sequence.length} visits)</summary>
-              <ol className="mt-2 grid gap-1 sm:grid-cols-2">
+            {notice && <p className="text-xs text-green-700">{notice}</p>}
+            {preview && !problem && (
+              <p className="text-xs text-muted-foreground">
+                {preview.visits} visits · {duration(preview.inspection_minutes)} on site · {duration(preview.driving_minutes)} driving · {Math.round((preview.distance_meters || 0) / 100) / 10} km
+              </p>
+            )}
+            {(preview?.warnings || []).filter((warning: string) => !/unavailable/i.test(warning)).map((warning: string) => (
+              <p key={warning} role="alert" className="text-xs text-amber-800">{warning}</p>
+            ))}
+            <MobilePatrolMap
+              height={220}
+              points={points}
+              polylines={problem ? [] : preview?.route?.polylines || []}
+              drawDrivingRoute
+              onDrivingRoute={(route) => setDrivingRoute((current) => (current?.routeKey === route.routeKey ? current : route))}
+            />
+            <button type="button" className="text-xs font-medium underline" onClick={() => setRouteDetailsOpen((open) => !open)}>{routeDetailsOpen ? "Hide route details" : "Show route details"}</button>
+            {routeDetailsOpen && preview?.sequence?.length > 0 && (
+              <ol className="max-h-40 space-y-1 overflow-y-auto text-xs">
                 {preview.sequence.map((visit: any, index: number) => (
-                  <li key={index}><span className="font-mono">{visit.starts_at}</span> · Stop {visit.stop} {visit.site_name} (visit {visit.visit_number})</li>
+                  <li key={index}>{visit.starts_at} · Stop {visit.stop} {visit.site_name}</li>
                 ))}
               </ol>
-            </details>
-          )}
+            )}
+          </div>
         </div>
-        <div className="sticky -bottom-6 -mx-6 -mb-6 border-t bg-background px-6 py-3">
+        <div className="border-t pt-2">
           {error && <p role="alert" className="mb-2 text-sm text-red-600">{error}</p>}
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>

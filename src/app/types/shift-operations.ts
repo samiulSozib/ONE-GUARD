@@ -49,6 +49,8 @@ export interface ShiftOperationsSummary {
     recorded: number;
     completed: number;
     missed: number;
+    remaining?: number;
+    not_completed?: number;
     status: string;
   }
   

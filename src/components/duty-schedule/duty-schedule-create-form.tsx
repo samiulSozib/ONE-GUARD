@@ -5,6 +5,7 @@
 import {
   Dialog,
   DialogContent,
+  DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -95,51 +96,19 @@ const TimezoneInfo = ({ siteTimezone }: { siteTimezone?: string }) => {
 
   if (!siteTimezone) return null;
 
-  const formatTime = (date: Date, timezone?: string) => {
-    return date.toLocaleTimeString('en-US', {
-      timeZone: timezone,
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: true
-    });
-  };
-
-  const getTimezoneName = (tz: string) => {
-    return tz.split('/').pop()?.replace('_', ' ') || tz;
-  };
+  const siteTime = currentTime.toLocaleTimeString('en-US', {
+    timeZone: siteTimezone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+  const siteName = siteTimezone.split('/').pop()?.replace('_', ' ') || siteTimezone;
 
   return (
-    <div className="w-full p-3 sm:p-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
-      <div className="flex items-center gap-2 mb-2 sm:mb-3">
-        <Clock className="h-4 w-4 sm:h-5 sm:w-5 text-blue-600 dark:text-blue-400" />
-        <span className="text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">Timezone Information</span>
-      </div>
-      <div className="grid grid-cols-1 xs:grid-cols-2 gap-2 sm:gap-3 text-sm">
-        <div className="p-2 sm:p-3 bg-white dark:bg-gray-800 rounded-md border border-blue-100 dark:border-blue-900">
-          <div className="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400 flex flex-wrap items-center justify-between gap-1">
-            <span>Site Time</span>
-            <span className="font-medium text-blue-600 dark:text-blue-400 truncate max-w-[100px] sm:max-w-none">
-              {getTimezoneName(siteTimezone)}
-            </span>
-          </div>
-          <div className="font-mono font-semibold text-blue-600 dark:text-blue-400 mt-1 text-sm sm:text-base">
-            {formatTime(currentTime, siteTimezone)}
-          </div>
-        </div>
-        <div className="p-2 sm:p-3 bg-white dark:bg-gray-800 rounded-md border border-green-100 dark:border-green-900">
-          <div className="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400 flex flex-wrap items-center justify-between gap-1">
-            <span>Device Time</span>
-            <span className="font-medium text-green-600 dark:text-green-400 truncate max-w-[100px] sm:max-w-none">
-              {getTimezoneName(deviceTimezone)}
-            </span>
-          </div>
-          <div className="font-mono font-semibold text-green-600 dark:text-green-400 mt-1 text-sm sm:text-base">
-            {formatTime(currentTime)}
-          </div>
-        </div>
-      </div>
-    </div>
+    <p className="text-xs text-muted-foreground">
+      Site time {siteTime} · {siteName}
+      {deviceTimezone !== siteTimezone ? ` · Your time ${currentTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}` : ""}
+    </p>
   );
 };
 
@@ -279,6 +248,7 @@ export function DutyScheduleCreateForm({
   const { dutyTimeTypes } = useAppSelector((state) => state.dutyTimeTypes);
 
   // Search states
+  const [moreOptionsOpen, setMoreOptionsOpen] = useState(false);
   const [siteSearch, setSiteSearch] = useState("");
   const [locationSearch, setLocationSearch] = useState("");
   const [serviceSearch, setServiceSearch] = useState("");
@@ -515,6 +485,7 @@ export function DutyScheduleCreateForm({
       reset();
       setSelectedWeekdays([]);
       setSelectedSiteTimezone(undefined);
+      setMoreOptionsOpen(false);
       onOpenChange?.(false);
     }
   };
@@ -531,162 +502,53 @@ export function DutyScheduleCreateForm({
         {trigger}
       </DialogTrigger>
 
-      <DialogContent className="sm:max-w-[900px] w-[95vw] max-w-[95vw] mx-auto max-h-[90vh] overflow-y-auto dark:bg-gray-900 p-3 sm:p-6">
-        {/* Header */}
-        <div className="flex items-center gap-2 text-base sm:text-lg font-semibold mb-3 sm:mb-6 pb-2 border-b">
-          <Image src="/images/logo.png" alt="" width={20} height={20} className="sm:w-6 sm:h-6" />
-          <span className="whitespace-nowrap">Create Shift Schedule</span>
+      <DialogContent className="flex max-h-[92vh] w-[96vw] max-w-[96vw] flex-col gap-3 overflow-hidden p-4 sm:max-w-[1100px] dark:bg-gray-900">
+        <div className="flex items-center justify-between gap-2 border-b pb-2 text-base font-semibold">
+          <DialogTitle className="flex items-center gap-2 text-base">
+            <Image src="/images/logo.png" alt="" width={20} height={20} />
+            Create Shift Schedule
+          </DialogTitle>
+          <TimezoneInfo siteTimezone={selectedSiteTimezone} />
         </div>
 
-        {/* Timezone Display - Full Width at Top */}
-        <TimezoneInfo siteTimezone={selectedSiteTimezone} />
-
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 sm:space-y-6 mt-4 sm:mt-6">
-          {/* Basic Information */}
-          <div className="space-y-3 sm:space-y-4">
-            <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">
-              <FileText className="h-4 w-4" />
-              Basic Information
+        <form onSubmit={handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col gap-3">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            <div className="col-span-2 space-y-1">
+              <Label htmlFor="schedule-title" className="text-xs">Title *</Label>
+              <Input id="schedule-title" className="h-8" {...register("title")} placeholder="Night Shift — Main Gate" disabled={isLoading} />
+              {errors.title && <p className="text-xs text-red-500">{errors.title.message}</p>}
             </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="schedule-title" className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                Title <span className="text-red-500">*</span>
-              </Label>
-              <Input
-                id="schedule-title"
-                {...register("title")}
-                placeholder="e.g. Night Shift — Main Gate"
-                disabled={isLoading}
-                className={errors.title ? "border-red-500 focus-visible:ring-red-500" : ""}
-              />
-              {errors.title && (
-                <p className="text-sm text-red-500">{errors.title.message}</p>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                Schedule Type *
-              </Label>
-              <Select
-                value={formValues.schedule_type}
-                onValueChange={(value) => {
-                  setValue("schedule_type", value, { shouldValidate: true });
-                  if (value === 'one_time') {
-                    setValue("recurrence_frequency", null);
-                    setValue("recurrence_interval", null);
-                    setValue("recurrence_days", []);
-                    setSelectedWeekdays([]);
-                  }
-                  if (value === 'recurring') {
-                    setValue("client_contract_service_id", null);
-                  }
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select schedule type" />
-                </SelectTrigger>
+            <div className="space-y-1">
+              <Label className="text-xs">Schedule Type *</Label>
+              <Select value={formValues.schedule_type} onValueChange={(value) => {
+                setValue("schedule_type", value, { shouldValidate: true });
+                if (value === "one_time") {
+                  setValue("recurrence_frequency", null);
+                  setValue("recurrence_interval", null);
+                  setValue("recurrence_days", []);
+                  setSelectedWeekdays([]);
+                }
+                if (value === "recurring") setValue("client_contract_service_id", null);
+              }}>
+                <SelectTrigger className="h-8"><SelectValue placeholder="Select schedule type" /></SelectTrigger>
                 <SelectContent>
-                  {scheduleTypes.map((type) => (
-                    <SelectItem key={type.value} value={type.value}>
-                      {type.label}
-                    </SelectItem>
-                  ))}
+                  {scheduleTypes.map((type) => <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>)}
                 </SelectContent>
               </Select>
-              {errors.schedule_type && (
-                <p className="text-sm text-red-500 mt-1">{errors.schedule_type.message}</p>
-              )}
             </div>
-
-            <div className="space-y-2">
-              <FloatingLabelTextarea
-                label="Description (Optional)"
-                rows={2}
-                {...register("description")}
-                disabled={isLoading}
-                className="resize-none text-xs sm:text-sm"
-                placeholder="Enter schedule description..."
-              />
+            <div className="space-y-1">
+              <Label className="text-xs">Service Mode *</Label>
+              <Select value={formValues.service_mode} onValueChange={(value) => {
+                setValue("service_mode", value, { shouldValidate: true });
+                setValue("required_visits", value === "patrol_visits" ? 2 : null);
+              }}>
+                <SelectTrigger className="h-8"><SelectValue placeholder="Select service mode" /></SelectTrigger>
+                <SelectContent>
+                  {serviceModes.map((mode) => <SelectItem key={mode.value} value={mode.value}>{mode.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
-          </div>
-
-          {/* Service Mode */}
-          <div className="space-y-3 sm:space-y-4">
-            <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">
-              <Target className="h-4 w-4" />
-              Service Mode
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-              <div className="space-y-2">
-                <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  Service Mode *
-                </Label>
-                <Select
-                  value={formValues.service_mode}
-                  onValueChange={(value) => {
-                    setValue("service_mode", value, { shouldValidate: true });
-                    if (value === 'patrol_visits') {
-                      setValue("required_visits", 2);
-                    } else {
-                      setValue("required_visits", null);
-                    }
-                  }}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select service mode" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {serviceModes.map((mode) => (
-                      <SelectItem key={mode.value} value={mode.value}>
-                        {mode.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {errors.service_mode && (
-                  <p className="text-sm text-red-500 mt-1">{errors.service_mode.message}</p>
-                )}
-              </div>
-
-              {isPatrolMode && (
-                <div className="space-y-2">
-                  <FloatingLabelInput
-                    label="Required Visits *"
-                    type="number"
-                    min="1"
-                    max="20"
-                    {...register("required_visits", { valueAsNumber: true })}
-                    error={errors.required_visits?.message}
-                    disabled={isLoading}
-                  />
-                  <p className="text-xs text-gray-500">
-                    Number of patrol visits required during the time window
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {isPatrolMode && (
-              <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
-                <p className="text-xs text-blue-700 dark:text-blue-300">
-                  <strong>Patrol Mode:</strong> The guard will make {formValues.required_visits || 'N/A'} visit(s) during the time window.
-                  The start and end times define the <strong>allowed visit window</strong>, not continuous working hours.
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Location & Contract */}
-          <div className="space-y-3 sm:space-y-4">
-            <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">
-              <Building className="h-4 w-4" />
-              Location & Contract
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+            <div className="col-span-2">
               <EntityFieldWithCreate
                 label="Site"
                 required
@@ -712,425 +574,205 @@ export function DutyScheduleCreateForm({
                   />
                 }
               />
-
-              <EntityFieldWithCreate
-                label="Site Location (Optional)"
-                createTitle="Create new location"
-                createDisabled={!formValues.site_id}
-                onCreateClick={() => setLocationCreateOpen(true)}
-                dropdown={
-                  <AsyncEntitySelect
-                    entity="site_location"
-                    value={formValues.site_location_id || ""}
-                    onChange={(value) => {
-                      setValue("site_location_id", Number(value) || 0, { shouldValidate: true });
-                    }}
-                    extraParams={formValues.site_id ? { site_id: formValues.site_id, is_active: true } : undefined}
-                    placeholder={formValues.site_id ? "Select location" : "Select site first"}
-                    disabled={isLoading || !formValues.site_id}
-                    enabled={isOpen !== false && Boolean(formValues.site_id)}
-                    searchPlaceholder="Search locations..."
-                  />
-                }
-              />
             </div>
-
-            {formValues.site_id && (
-              <EntityFieldWithCreate
-                label="Contract Service (Optional)"
-                createTitle="Create contract service"
-                onCreateClick={() => setServiceCreateOpen(true)}
-                dropdown={
-                  <AsyncEntitySelect
-                    entity="client_contract_service"
-                    value={formValues.client_contract_service_id || ""}
-                    onChange={(value) => {
-                      setValue("client_contract_service_id", Number(value) || 0, { shouldValidate: true });
-                    }}
-                    extraParams={formValues.site_id ? { site_id: formValues.site_id, is_active: true } : undefined}
-                    placeholder="Select contract service"
-                    disabled={isLoading || !formValues.site_id}
-                    enabled={isOpen !== false && Boolean(formValues.site_id)}
-                    searchPlaceholder="Search contract services..."
-                  />
-                }
-              />
-            )}
-
-            {/* Show message when no site is selected */}
-            {formValues.schedule_type !== 'recurring' && !formValues.site_id && (
-              <div className="text-sm text-amber-600 dark:text-amber-400 flex items-center gap-2 mt-2">
-                <AlertCircle className="h-4 w-4" />
-                <span>Please select a site first to view available contract services</span>
+            <div className="space-y-1">
+              <Label className="text-xs">Start Date *</Label>
+              <Input type="date" className="h-8" {...register("start_date")} disabled={isLoading} />
+              {errors.start_date && <p className="text-xs text-red-500">{errors.start_date.message}</p>}
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">End Date</Label>
+              <Input type="date" className="h-8" {...register("end_date")} disabled={isLoading || formValues.is_open_ended} />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">{isPatrolMode ? "Window Start *" : "Start Time *"}</Label>
+              <Input type="time" className="h-8" {...register("start_time")} disabled={isLoading} />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">{isPatrolMode ? "Window End *" : "End Time *"}</Label>
+              <Input type="time" className="h-8" {...register("end_time")} disabled={isLoading} />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Guards *</Label>
+              <Input type="number" min={1} max={50} className="h-8" {...register("guards_required", { valueAsNumber: true })} disabled={isLoading} />
+            </div>
+            {isPatrolMode && (
+              <div className="space-y-1">
+                <Label className="text-xs">Required Visits *</Label>
+                <Input type="number" min={1} max={20} className="h-8" {...register("required_visits", { valueAsNumber: true })} disabled={isLoading} />
+                {errors.required_visits && <p className="text-xs text-red-500">{errors.required_visits.message}</p>}
               </div>
             )}
           </div>
 
-          {/* Schedule Details */}
-          <div className="space-y-3 sm:space-y-4">
-            <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">
-              <Calendar className="h-4 w-4" />
-              Schedule Details
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-              <div className="space-y-2">
-                <FloatingLabelInput
-                  label="Start Date *"
-                  type="date"
-                  {...register("start_date")}
-                  error={errors.start_date?.message}
-                  disabled={isLoading}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <FloatingLabelInput
-                  label="End Date"
-                  type="date"
-                  {...register("end_date")}
-                  error={errors.end_date?.message}
-                  disabled={isLoading}
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
-              <Switch
-                id="is_open_ended"
-                checked={formValues.is_open_ended}
-                onCheckedChange={(checked) => {
-                  setValue("is_open_ended", checked);
-                  if (checked) {
-                    setValue("end_date", null);
+          {formValues.schedule_type === "recurring" && (
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+              <div className="space-y-1">
+                <Label className="text-xs">Repeats *</Label>
+                <Select value={formValues.recurrence_frequency || ""} onValueChange={(value) => {
+                  setValue("recurrence_frequency", value, { shouldValidate: true });
+                  if (value !== "weekly") {
+                    setValue("recurrence_days", []);
+                    setSelectedWeekdays([]);
                   }
-                }}
-                disabled={isLoading}
-              />
-              <div>
-                <Label htmlFor="is_open_ended" className="text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer">
-                  Open Ended Schedule
-                </Label>
-                <p className="text-xs text-gray-500">Schedule continues indefinitely</p>
+                }}>
+                  <SelectTrigger className="h-8"><SelectValue placeholder="Select frequency" /></SelectTrigger>
+                  <SelectContent>
+                    {recurrenceFrequencies.map((freq) => <SelectItem key={freq.value} value={freq.value}>{freq.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>
-            </div>
-          </div>
-
-          {/* Recurrence Settings */}
-          {formValues.schedule_type === 'recurring' && (
-            <div className="space-y-3 sm:space-y-4">
-              <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">
-                <Repeat className="h-4 w-4" />
-                Recurrence Settings
+              <div className="space-y-1">
+                <Label className="text-xs">Every</Label>
+                <Input type="number" min={1} className="h-8" {...register("recurrence_interval", { valueAsNumber: true })} disabled={isLoading} />
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                <div className="space-y-2">
-                  <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Recurrence Frequency *
-                  </Label>
-                  <Select
-                    value={formValues.recurrence_frequency || ""}
-                    onValueChange={(value) => {
-                      setValue("recurrence_frequency", value, { shouldValidate: true });
-                      if (value !== 'weekly') {
-                        setValue("recurrence_days", []);
-                        setSelectedWeekdays([]);
-                      }
-                    }}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select frequency" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {recurrenceFrequencies.map((freq) => (
-                        <SelectItem key={freq.value} value={freq.value}>
-                          {freq.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {errors.recurrence_frequency && (
-                    <p className="text-sm text-red-500 mt-1">{errors.recurrence_frequency.message}</p>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <FloatingLabelInput
-                    label="Interval"
-                    type="number"
-                    min="1"
-                    {...register("recurrence_interval", { valueAsNumber: true })}
-                    error={errors.recurrence_interval?.message}
-                    disabled={isLoading}
-                  />
-                </div>
-              </div>
-
-              {/* Weekly Days Selection */}
-              {formValues.recurrence_frequency === 'weekly' && (
-                <div className="space-y-2">
-                  <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Select Days *
-                  </Label>
-                  <div className="flex flex-wrap gap-2">
-                    {weekdays.map((day) => (
-                      <Button
-                        key={day.value}
-                        type="button"
-                        variant={selectedWeekdays.includes(day.value) ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => toggleWeekday(day.value)}
-                        disabled={isLoading}
-                        className="capitalize text-xs sm:text-sm"
-                      >
-                        {day.label.substring(0, 3)}
-                      </Button>
-                    ))}
-                  </div>
-                  {errors.recurrence_days && (
-                    <p className="text-sm text-red-500 mt-1">{errors.recurrence_days.message}</p>
-                  )}
-                  <p className="text-xs text-gray-500">Select at least one day for weekly recurrence</p>
+              {formValues.recurrence_frequency === "weekly" && (
+                <div className="col-span-2 flex flex-wrap items-end gap-1">
+                  {weekdays.map((day) => (
+                    <Button key={day.value} type="button" size="sm" variant={selectedWeekdays.includes(day.value) ? "default" : "outline"} className="h-8 px-2 text-xs" onClick={() => toggleWeekday(day.value)} disabled={isLoading}>
+                      {day.label.substring(0, 3)}
+                    </Button>
+                  ))}
                 </div>
               )}
             </div>
           )}
 
-          {/* Time & Guards */}
-          <div className="space-y-3 sm:space-y-4">
-            <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">
-              <Clock className="h-4 w-4" />
-              {isPatrolMode ? 'Visit Window' : 'Time & Guards'}
-            </div>
+          <button type="button" className="self-start text-xs font-medium text-[#5F0015] underline" onClick={() => setMoreOptionsOpen((open) => !open)}>
+            {moreOptionsOpen ? "Hide more options" : "More options"}
+          </button>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-              <div className="space-y-2">
-                <FloatingLabelInput
-                  label={isPatrolMode ? "Window Start *" : "Start Time *"}
-                  type="time"
-                  {...register("start_time")}
-                  error={errors.start_time?.message}
-                  disabled={isLoading}
-                />
-                {isPatrolMode && (
-                  <p className="text-xs text-gray-500">Earliest time for patrol visits</p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <FloatingLabelInput
-                  label={isPatrolMode ? "Window End *" : "End Time *"}
-                  type="time"
-                  {...register("end_time")}
-                  error={errors.end_time?.message}
-                  disabled={isLoading}
-                />
-                {isPatrolMode && (
-                  <p className="text-xs text-gray-500">Latest time for patrol visits</p>
-                )}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-              <div className="space-y-2">
-                <FloatingLabelInput
-                  label="Guards Required *"
-                  type="number"
-                  min="1"
-                  max="50"
-                  {...register("guards_required", { valueAsNumber: true })}
-                  error={errors.guards_required?.message}
-                  disabled={isLoading}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <FloatingLabelInput
-                  label="Required Hours"
-                  type="number"
-                  step="0.5"
-                  min="0.5"
-                  max="24"
-                  {...register("required_hours", { valueAsNumber: true })}
-                  error={errors.required_hours?.message}
-                  disabled={isLoading}
-                />
-                {isPatrolMode && (
-                  <p className="text-xs text-gray-500">Total time for all visits combined</p>
-                )}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label className="text-sm font-medium">Weekday headcount (optional)</Label>
-              <p className="text-xs text-muted-foreground">
-                Leave a day blank to use the default guards required. Example: 2 on weekdays, 1 on weekends.
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
-                {[
-                  ["1", "Mon"],
-                  ["2", "Tue"],
-                  ["3", "Wed"],
-                  ["4", "Thu"],
-                  ["5", "Fri"],
-                  ["6", "Sat"],
-                  ["7", "Sun"],
-                ].map(([day, label]) => (
-                  <div key={day} className="space-y-1">
-                    <Label className="text-xs">{label}</Label>
-                    <input
-                      type="number"
-                      min="1"
-                      value={weekdayGuards[day]}
-                      onChange={(event) =>
-                        setWeekdayGuards((previous) => ({
-                          ...previous,
-                          [day]: event.target.value,
-                        }))
-                      }
-                      className="flex h-9 w-full rounded-md border px-2 text-sm"
-                      disabled={isLoading}
+          {moreOptionsOpen && (
+            <div className="grid max-h-[40vh] grid-cols-2 gap-2 overflow-y-auto md:grid-cols-4">
+              <div className="col-span-2">
+                <EntityFieldWithCreate
+                  label="Site Location (Optional)"
+                  createTitle="Create new location"
+                  createDisabled={!formValues.site_id}
+                  onCreateClick={() => setLocationCreateOpen(true)}
+                  dropdown={
+                    <AsyncEntitySelect
+                      entity="site_location"
+                      value={formValues.site_location_id || ""}
+                      onChange={(value) => setValue("site_location_id", Number(value) || 0, { shouldValidate: true })}
+                      extraParams={formValues.site_id ? { site_id: formValues.site_id, is_active: true } : undefined}
+                      placeholder={formValues.site_id ? "Select location" : "Select site first"}
+                      disabled={isLoading || !formValues.site_id}
+                      enabled={isOpen !== false && Boolean(formValues.site_id)}
+                      searchPlaceholder="Search locations..."
                     />
+                  }
+                />
+              </div>
+              {formValues.schedule_type !== "recurring" && formValues.site_id && (
+                <div className="col-span-2">
+                  <EntityFieldWithCreate
+                    label="Contract Service (Optional)"
+                    createTitle="Create contract service"
+                    onCreateClick={() => setServiceCreateOpen(true)}
+                    dropdown={
+                      <AsyncEntitySelect
+                        entity="client_contract_service"
+                        value={formValues.client_contract_service_id || ""}
+                        onChange={(value) => setValue("client_contract_service_id", Number(value) || 0, { shouldValidate: true })}
+                        extraParams={{ site_id: formValues.site_id, is_active: true }}
+                        placeholder="Select contract service"
+                        disabled={isLoading}
+                        enabled={isOpen !== false}
+                        searchPlaceholder="Search contract services..."
+                      />
+                    }
+                  />
+                </div>
+              )}
+              <div className="col-span-2 space-y-1">
+                <Label className="text-xs">Description</Label>
+                <Input className="h-8" {...register("description")} disabled={isLoading} />
+              </div>
+              <div className="col-span-2 space-y-1">
+                <Label className="text-xs">Notes</Label>
+                <Input className="h-8" {...register("notes")} disabled={isLoading} />
+              </div>
+              <label className="flex items-center gap-2 text-xs">
+                <Switch checked={formValues.is_open_ended} onCheckedChange={(checked) => { setValue("is_open_ended", checked); if (checked) setValue("end_date", null); }} disabled={isLoading} />
+                Open ended
+              </label>
+              <div className="space-y-1">
+                <Label className="text-xs">Required Hours</Label>
+                <Input type="number" step="0.5" className="h-8" {...register("required_hours", { valueAsNumber: true })} disabled={isLoading} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Pay Basis</Label>
+                <Select value={formValues.guard_pay_basis || "none"} onValueChange={(value) => {
+                  setValue("guard_pay_basis", value === "none" ? null : (value as "per_shift" | "per_hour" | "per_visit"), { shouldValidate: true });
+                  if (value === "none") setValue("guard_pay_rate", null);
+                }}>
+                  <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No pay rate</SelectItem>
+                    <SelectItem value="per_shift">Per shift</SelectItem>
+                    <SelectItem value="per_hour">Per hour</SelectItem>
+                    <SelectItem value="per_visit">Per visit</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Pay Rate</Label>
+                <Input type="number" step="0.01" min={0} className="h-8" disabled={isLoading || !formValues.guard_pay_basis} {...register("guard_pay_rate", { setValueAs: (v) => (v === "" || v === null || v === undefined ? null : Number(v)) })} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Mandatory Check-in</Label>
+                <Input type="time" className="h-8" {...register("mandatory_check_in_time")} disabled={isLoading} />
+              </div>
+              <div className="col-span-2">
+                <EntityFieldWithCreate
+                  label="Duty Time Type"
+                  createTitle="Create duty time type"
+                  onCreateClick={() => setDutyTimeTypeCreateOpen(true)}
+                  dropdown={
+                    <AsyncEntitySelect
+                      entity="duty_time_type"
+                      value={formValues.duty_time_type_id || ""}
+                      onChange={(value) => setValue("duty_time_type_id", Number(value) || 0, { shouldValidate: true })}
+                      placeholder="Select duty time type"
+                      disabled={isLoading}
+                      enabled={isOpen !== false}
+                      searchPlaceholder="Search duty time types..."
+                    />
+                  }
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Status</Label>
+                <Select value={formValues.status} onValueChange={(value) => setValue("status", value, { shouldValidate: true })}>
+                  <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="inactive">Inactive</SelectItem>
+                    <SelectItem value="draft">Draft</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <label className="flex items-center gap-2 text-xs">
+                <Switch checked={formValues.is_active} onCheckedChange={(checked) => setValue("is_active", checked)} disabled={isLoading} />
+                Active
+              </label>
+              <div className="col-span-2 grid grid-cols-7 gap-1 md:col-span-4">
+                {[["1", "Mon"], ["2", "Tue"], ["3", "Wed"], ["4", "Thu"], ["5", "Fri"], ["6", "Sat"], ["7", "Sun"]].map(([day, label]) => (
+                  <div key={day} className="space-y-1">
+                    <Label className="text-[10px]">{label}</Label>
+                    <Input type="number" min={1} className="h-8 px-1" value={weekdayGuards[day]} onChange={(event) => setWeekdayGuards((previous) => ({ ...previous, [day]: event.target.value }))} disabled={isLoading} />
                   </div>
                 ))}
               </div>
             </div>
+          )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-              <div className="space-y-2">
-                <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  Guard Pay Basis (optional)
-                </Label>
-                <Select
-                  value={formValues.guard_pay_basis || "none"}
-                  onValueChange={(value) => {
-                    setValue(
-                      "guard_pay_basis",
-                      value === "none" ? null : (value as 'per_shift' | 'per_hour' | 'per_visit'),
-                      { shouldValidate: true }
-                    );
-                    if (value === "none") {
-                      setValue("guard_pay_rate", null);
-                    }
-                  }}
-                  disabled={isLoading}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="No pay rate" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">No pay rate</SelectItem>
-                    <SelectItem value="per_shift">Per completed shift</SelectItem>
-                    <SelectItem value="per_hour">Per hour worked</SelectItem>
-                    <SelectItem value="per_visit">Per completed visit</SelectItem>
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-gray-500">Copied onto each generated duty for timesheet pay.</p>
-              </div>
-
-              <div className="space-y-2">
-                <FloatingLabelInput
-                  label="Guard Pay Rate"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  {...register("guard_pay_rate", {
-                    setValueAs: (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
-                  })}
-                  error={errors.guard_pay_rate?.message}
-                  disabled={isLoading || !formValues.guard_pay_basis}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-              <div className="space-y-2">
-                <FloatingLabelInput
-                  label="Mandatory Check-in Time"
-                  type="time"
-                  {...register("mandatory_check_in_time")}
-                  error={errors.mandatory_check_in_time?.message}
-                  disabled={isLoading}
-                />
-              </div>
-
-              <EntityFieldWithCreate
-                label="Duty Time Type (Optional)"
-                createTitle="Create duty time type"
-                onCreateClick={() => setDutyTimeTypeCreateOpen(true)}
-                dropdown={
-                  <AsyncEntitySelect
-                    entity="duty_time_type"
-                    value={formValues.duty_time_type_id || ""}
-                    onChange={(value) => {
-                      setValue("duty_time_type_id", Number(value) || 0, { shouldValidate: true });
-                    }}
-                    placeholder="Select duty time type"
-                    disabled={isLoading}
-                    enabled={isOpen !== false}
-                    searchPlaceholder="Search duty time types..."
-                  />
-                }
-              />
-            </div>
-          </div>
-
-          {/* Notes */}
-          <div className="space-y-2">
-            <FloatingLabelTextarea
-              label="Notes (Optional)"
-              rows={2}
-              {...register("notes")}
-              disabled={isLoading}
-              className="resize-none text-xs sm:text-sm"
-              placeholder="Enter additional notes..."
-            />
-          </div>
-
-          {/* Status Flags */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-            <div className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
-              <Switch
-                id="is_active"
-                checked={formValues.is_active}
-                onCheckedChange={(checked) => setValue("is_active", checked)}
-                disabled={isLoading}
-              />
-              <div>
-                <Label htmlFor="is_active" className="text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer">
-                  Active
-                </Label>
-                <p className="text-xs text-gray-500">Enable or disable this schedule</p>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                Status
-              </Label>
-              <Select
-                value={formValues.status}
-                onValueChange={(value) => setValue("status", value, { shouldValidate: true })}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="inactive">Inactive</SelectItem>
-                  <SelectItem value="draft">Draft</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          {/* Footer Actions */}
           <DialogActionFooter
             cancelText="Cancel"
             submitText="Create Schedule"
             isSubmitting={isLoading}
-            submitColor="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800"
+            submitColor="bg-[#5F0015] hover:bg-[#4a0010]"
             onSubmit={handleSubmit(onSubmit)}
           />
         </form>

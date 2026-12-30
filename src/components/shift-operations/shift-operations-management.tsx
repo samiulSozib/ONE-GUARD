@@ -590,6 +590,20 @@ function badgeClasses(value?: string | null): string {
 
 }
 
+function patrolStillOpen(row: ShiftOperationRow): boolean {
+  const mode = row.duty?.service_mode;
+  if (mode !== "patrol_visits" && mode !== "mobile_patrol") return false;
+  if (!row.check_in_time || row.assignment_status === "completed" || row.assignment_status === "cancelled") return false;
+  if (mode !== "patrol_visits") return false;
+  const remaining = Number(row.patrol?.remaining ?? row.patrol?.not_completed ?? Math.max(0, Number(row.patrol?.required ?? 0) - Number(row.patrol?.completed ?? 0)));
+  return remaining > 0;
+}
+
+function displayOperationalStatus(row: ShiftOperationRow): string {
+  if (patrolStillOpen(row) && row.operational_status === "checked_out") return "on_duty";
+  return row.operational_status;
+}
+
 function StatusBadge({
 
   status,
@@ -2000,7 +2014,7 @@ export default function ShiftOperationsManagement({
 
                         <td className="px-4 py-4">
 
-                          <StatusBadge status={row.operational_status} />
+                          <StatusBadge status={displayOperationalStatus(row)} label={patrolStillOpen(row) && row.operational_status === "checked_out" ? "Between visits" : undefined} />
 
                         </td>
 
@@ -2122,7 +2136,7 @@ export default function ShiftOperationsManagement({
 
                       </div>
 
-                      <StatusBadge status={row.operational_status} />
+                      <StatusBadge status={displayOperationalStatus(row)} label={patrolStillOpen(row) && row.operational_status === "checked_out" ? "Between visits" : undefined} />
 
                     </div>
 

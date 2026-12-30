@@ -580,7 +580,7 @@ export function DutyAttendanceDataTable({ onAddClick, onViewClick }: DutyAttenda
                           </div>
                         ) : (
                           <Badge variant="outline" className="border-gray-300 text-gray-400">
-                            Not Checked Out
+                            {attendance.check_in_time && /patrol visit/i.test(attendance.remarks || "") ? "Between visits" : "Not Checked Out"}
                           </Badge>
                         )}
                       </TableCell>
@@ -607,7 +607,9 @@ export function DutyAttendanceDataTable({ onAddClick, onViewClick }: DutyAttenda
                             ${attendanceStatusColors[attendance.status || 'default'] || attendanceStatusColors.default}
                           `}
                         >
-                          {getStatusDisplay(attendance.status)}
+                          {attendance.check_in_time && !attendance.check_out_time && attendance.status === "present"
+                            ? (/patrol visit/i.test(attendance.remarks || "") ? "Between visits" : "On Duty")
+                            : getStatusDisplay(attendance.status)}
                         </span>
                       </TableCell>
 

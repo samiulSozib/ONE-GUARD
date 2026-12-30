@@ -48,6 +48,15 @@ const tabs: { key: Tab; title: string; icon: typeof Activity }[] = [
 
 ];
 
+const patrolVisitStillOpen = (row: ShiftOperationRow): boolean => {
+  if (row.duty?.service_mode !== "patrol_visits" || !row.check_in_time) return false;
+  if (row.assignment_status === "completed" || row.assignment_status === "cancelled") return false;
+  const required = Number(row.patrol?.required ?? 0);
+  const completed = Number(row.patrol?.completed ?? 0);
+  const remaining = Number(row.patrol?.remaining ?? row.patrol?.not_completed ?? Math.max(0, required - completed));
+  return remaining > 0;
+};
+
 const humanize = (text: unknown): string => {
 
   if (text === null || text === undefined || text === "") return "—";
@@ -404,7 +413,7 @@ export default function ShiftAssignmentDetailsDrawer({ row, details, loading, er
 
         <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#5F0015]/10"><ShieldCheck className="h-5 w-5 text-[#5F0015]" /></div><div className="min-w-0"><p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">One Guard Security · Shift Operations</p><h2 className="truncate text-base font-bold sm:text-lg">Assignment #{row.assignment_id ?? "—"}</h2><p className="truncate text-xs text-muted-foreground">{row.duty.title || "Security shift"}</p></div></div><Button ref={closeRef} variant="ghost" size="icon" className="shrink-0" onClick={onClose} aria-label="Close assignment details"><X className="h-5 w-5" /></Button></div>
 
-        <div className="mt-4 flex flex-wrap gap-2">{[row.operational_status, row.assignment_status, row.coverage.status].filter(Boolean).map((status, i) => <span key={`${status}-${i}`} className="rounded-full border bg-muted/70 px-2.5 py-1 text-[11px] font-semibold">{humanize(status)}</span>)}</div>
+        <div className="mt-4 flex flex-wrap gap-2">{[patrolVisitStillOpen(row) && row.operational_status === "checked_out" ? "between_visits" : row.operational_status, row.assignment_status, row.coverage.status].filter(Boolean).map((status, i) => <span key={`${status}-${i}`} className="rounded-full border bg-muted/70 px-2.5 py-1 text-[11px] font-semibold">{humanize(status)}</span>)}</div>
 
       </header>
 
@@ -424,13 +433,13 @@ export default function ShiftAssignmentDetailsDrawer({ row, details, loading, er
 
           <Section title="Shift & Location" icon={MapPin}><dl><Pair title="Duty" value={row.duty.title} /><Pair title="Service Mode" value={humanize(row.duty.service_mode)} /><Pair title="Site" value={row.duty.site_name} /><Pair title="Site Location" value={row.duty.site_location_name} /><Pair title="Client ID" value={row.duty.client_id} /><Pair title="Timezone" value={timezone || "UTC"} /></dl></Section>
 
-          <Section title="Scheduled Times" icon={CalendarClock}><dl><Pair title="Start" value={displayDate(row.duty.start_datetime, timezone)} /><Pair title="End" value={displayDate(row.duty.end_datetime, timezone)} /><Pair title="Check-in" value={displayDate(row.check_in_time, timezone)} /><Pair title="Checkout" value={displayDate(row.check_out_time, timezone)} /></dl></Section>
+          <Section title="Scheduled Times" icon={CalendarClock}><dl><Pair title="Start" value={displayDate(row.duty.start_datetime, timezone)} /><Pair title="End" value={displayDate(row.duty.end_datetime, timezone)} /><Pair title="Check-in" value={displayDate(row.check_in_time, timezone)} /><Pair title="Checkout" value={patrolVisitStillOpen(row) ? "Still on patrol" : displayDate(row.check_out_time, timezone)} /></dl></Section>
 
           <Section title="Coverage" icon={Users}><dl><Pair title="Status" value={humanize(row.coverage.status)} /><Pair title="Required Positions" value={row.coverage.required} /><Pair title="Filled Positions" value={row.coverage.assigned} /><Pair title="Attended Officers" value={row.coverage.attended} /></dl></Section>
 
         </div>}
 
-        {tab === "attendance" && <div className="space-y-4"><Section title="Check-in & Checkout" icon={Clock3}><dl><Pair title="Attendance" value={humanize(row.attendance_status)} /><Pair title="Check-in" value={displayDate(row.check_in_time, timezone)} /><Pair title="Check-in Timing" value={humanize(row.check_in_timing?.classification)} /><Pair title="Check-in Difference" value={row.check_in_timing ? `${row.check_in_timing.difference_minutes} minutes` : "—"} /><Pair title="Checkout" value={displayDate(row.check_out_time, timezone)} /><Pair title="Checkout Timing" value={humanize(row.check_out_timing?.classification)} /><Pair title="Checkout Difference" value={row.check_out_timing ? `${row.check_out_timing.difference_minutes} minutes` : "—"} /><Pair title="Checkout Source" value={humanize(row.checkout_source)} /></dl></Section>{attendance ? <Records singular="Attendance Detail" icon={ClipboardList} records={[attendance]} /> : !loading && <Records singular="Attendance Detail" icon={ClipboardList} records={[]} />}</div>}
+        {tab === "attendance" && <div className="space-y-4"><Section title="Check-in & Checkout" icon={Clock3}><dl><Pair title="Attendance" value={humanize(row.attendance_status)} /><Pair title="Check-in" value={displayDate(row.check_in_time, timezone)} /><Pair title="Check-in Timing" value={humanize(row.check_in_timing?.classification)} /><Pair title="Check-in Difference" value={row.check_in_timing ? `${row.check_in_timing.difference_minutes} minutes` : "—"} /><Pair title="Checkout" value={patrolVisitStillOpen(row) ? "Still on patrol" : displayDate(row.check_out_time, timezone)} /><Pair title="Checkout Timing" value={patrolVisitStillOpen(row) ? "—" : humanize(row.check_out_timing?.classification)} /><Pair title="Checkout Difference" value={row.check_out_timing ? `${row.check_out_timing.difference_minutes} minutes` : "—"} /><Pair title="Checkout Source" value={humanize(row.checkout_source)} /></dl></Section>{attendance ? <Records singular="Attendance Detail" icon={ClipboardList} records={[attendance]} /> : !loading && <Records singular="Attendance Detail" icon={ClipboardList} records={[]} />}</div>}
 
         {tab === "patrol" && <PatrolDetails row={row} details={details} timezone={timezone || "UTC"} loading={loading} />}
 
