@@ -2,7 +2,7 @@
 
 // import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
 // import cmsApi, { CMS_API_BASE_URL as API_BASE_URL } from "@/lib/cms-api";
-import { AxiosError } from "axios";
+// import { AxiosError } from "axios";
 
 // export interface EmploymentItem {
 //   id: number;
