@@ -43,6 +43,16 @@ import telegramReducer from './slices/telegramSlice';
 import patrolVisitReducer from './slices/patrolVisitSlice';
 import timesheetReducer from './slices/timesheetSlice';
 import invoiceReducer from './slices/invoiceSlice';
+import cmsSectionReducer from './slices/sectionSlice';
+import cmsQuoteReducer from './slices/quoteSlice';
+import cmsHeroReducer from './slices/heroSlice';
+import cmsAppSettingsReducer from './slices/appSettingsSlice';
+import cmsFaqReducer from './slices/faqSlice';
+import cmsTestimonialReducer from './slices/testimonialSlice';
+import cmsSecurityRequestReducer from './slices/securityRequestSlice';
+import cmsEmploymentReducer from './slices/employmentSlice';
+import cmsCrfSettingsReducer from './slices/crfSettingsSlice';
+import cmsPolicyReducer from './slices/policySlice';
 
 export const store = configureStore({
   reducer: {
@@ -89,6 +99,16 @@ export const store = configureStore({
     patrolVisits: patrolVisitReducer,
     timesheet: timesheetReducer,
     invoice: invoiceReducer,
+    section: cmsSectionReducer,
+    quote: cmsQuoteReducer,
+    hero: cmsHeroReducer,
+    appSettings: cmsAppSettingsReducer,
+    faq: cmsFaqReducer,
+    testimonial: cmsTestimonialReducer,
+    securityRequests: cmsSecurityRequestReducer,
+    employment: cmsEmploymentReducer,
+    crfSettings: cmsCrfSettingsReducer,
+    policy: cmsPolicyReducer,
   },
 
   middleware: (getDefaultMiddleware) =>

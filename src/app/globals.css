@@ -230,3 +230,19 @@
 .ProseMirror li {
   margin: 0.25rem 0;
 }
+
+/* Match original CMS panel breakpoint used by CRF detail layout */
+@media (min-width: 480px) {
+    .xs\:flex-row {
+        flex-direction: row;
+    }
+    .xs\:col-span-2 {
+        grid-column: span 2 / span 2;
+    }
+    .xs\:inline {
+        display: inline;
+    }
+    .xs\:hidden {
+        display: none;
+    }
+}

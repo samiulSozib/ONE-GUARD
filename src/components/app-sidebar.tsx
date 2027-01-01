@@ -30,6 +30,10 @@ import {
   FileSpreadsheet,
   FileText,
   Bell,
+  LayoutPanelTop,
+  MessageSquareQuote,
+  HelpCircle,
+  Sparkles,
 } from "lucide-react"
 
 import Link from "next/link"
@@ -332,6 +336,78 @@ const navGroups: NavGroup[] = [
   },
 
   {
+    label: "Website CMS",
+    items: [
+      {
+        title: "Dashboard",
+        url: "/cms",
+        icon: LayoutDashboard,
+        permissions: ["cms.view", "cms.manage"],
+      },
+      {
+        title: "Sections",
+        url: "/cms/sections",
+        icon: LayoutPanelTop,
+        permissions: ["cms.view", "cms.manage"],
+      },
+      {
+        title: "Testimonial",
+        url: "/cms/testimonial",
+        icon: MessageSquareQuote,
+        permissions: ["cms.view", "cms.manage"],
+      },
+      {
+        title: "FAQ",
+        url: "/cms/faq",
+        icon: HelpCircle,
+        permissions: ["cms.view", "cms.manage"],
+      },
+      {
+        title: "Quotes",
+        url: "/cms/quotes",
+        icon: FileText,
+        permissions: ["cms.view", "cms.manage"],
+      },
+      {
+        title: "CRF",
+        url: "/cms/crf",
+        icon: FileText,
+        permissions: ["cms.view", "cms.manage"],
+      },
+      {
+        title: "Crf-Settings",
+        url: "/cms/crf-settings",
+        icon: FileText,
+        permissions: ["cms.view", "cms.manage"],
+      },
+      {
+        title: "Hero",
+        url: "/cms/hero",
+        icon: Sparkles,
+        permissions: ["cms.view", "cms.manage"],
+      },
+      {
+        title: "Employment",
+        url: "/cms/employment",
+        icon: Sparkles,
+        permissions: ["cms.view", "cms.manage"],
+      },
+      {
+        title: "App Settings",
+        url: "/cms/app-settings",
+        icon: Settings,
+        permissions: ["cms.view", "cms.manage"],
+      },
+      {
+        title: "Policies",
+        url: "/cms/policies",
+        icon: HelpCircle,
+        permissions: ["cms.view", "cms.manage"],
+      },
+    ],
+  },
+
+  {
     label: "Jobs",
     items: [
       {
@@ -420,7 +496,9 @@ function NavItemLink({
   const allowed = useHasPermission(item.permissions)
   if (!allowed) return null
 
-  const isActive = pathname === item.url
+  const isActive =
+    pathname === item.url ||
+    (item.url.startsWith("/cms/") && Boolean(pathname?.startsWith(`${item.url}/`)))
 
   return (
     <SidebarMenuItem>
